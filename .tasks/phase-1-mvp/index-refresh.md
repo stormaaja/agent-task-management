@@ -1,12 +1,12 @@
 ---
 id: index-refresh
 title: Managed block rendering and refresh
-status: todo
+status: doing
 priority: 2
 tags: [store]
 deps: [store-layout]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-04T13:05:00Z
+updated: 2026-12-04T16:52:31Z
 ---
 
 ## Context

@@ -3,7 +3,7 @@ kind: phase
 status: planned
 order: 1
 created: 2026-12-04T11:50:01Z
-updated: 2026-12-04T13:10:00Z
+updated: 2026-12-04T13:40:00Z
 ---
 
 # Phase 1 — MVP
@@ -18,7 +18,9 @@ After this phase, the remaining phases are created and tracked with the tool its
 - the `.tasks` layout, task format and group index format from the design
 - the store: resolution, parsing, writing, managed block rendering, validation
 - CLI: `init`, `new`, `show`, `list`, `search`, `update`, `move`, `rm`, `next`, `group
-  new|list|show`, `index`, `check`, `mcp`, `version`, `--json`
+  new|list|show|review|close`, `index`, `check`, `mcp`, `version`, `--json`
+- group exit: a review task that verifies the index's exit criteria, and a `group close` that
+  refuses until the tasks and the criteria say the group is finished
 - MCP server with the tool set in [the usage reference](../../docs/usage.md#8-mcp-server)
 - README, AGENTS.md and design doc kept in sync with behaviour
 - dogfood: this phase's tasks are created and tracked with `atm` from milestone M3 onwards
@@ -31,7 +33,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 - HTTP transport for MCP
 - extra statuses or group fields listed as open questions in the design
 
-## Acceptance criteria
+## Exit criteria
 
 - [ ] `go test -race ./...`, `go vet ./...` and `gofmt -l .` are clean
 - [ ] every CLI command is tested through `cli.Run` with a temporary directory and injected
@@ -53,9 +55,11 @@ After this phase, the remaining phases are created and tracked with the tool its
 | cli-writes | CLI writes — new, update, move, rm | todo |
 | dogfood | Dogfood — run the phase with atm | todo |
 | group-commands | Group commands — new, list, show | todo |
+| group-exit | Group exit review and close | todo |
 | index-refresh | Managed block rendering and refresh | todo |
 | mcp-docs | MCP configuration and pi skill | todo |
 | mcp-server | MCP server over the store | todo |
+| phase-1-exit-review | Exit review — phase 1 against its spec | todo |
 | readme | README front page | todo |
 | repo-bootstrap | Docs routing and Go skeleton | done |
 | store-layout | Store resolution, group indexes and loading | todo |

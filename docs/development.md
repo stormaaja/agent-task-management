@@ -65,7 +65,9 @@ work until it is green.
    starts; fix or argue every blocking finding and review again.
 8. **Commit.** Conventional Commits, task id in the body, for example
    `feat(store): parse task frontmatter` with `Refs: task-format`.
-9. **Close.** `atm update <id> --status done`; `atm index` refreshes the table.
+9. **Close.** `atm update <id> --status done`; `atm index` refreshes the table. If that was the
+   group's last open task, run `atm group review <group>` and work the exit review before
+   `atm group close <group>`.
 10. **Leave the trail.** Durable, non-obvious findings go into the task body under `## Notes` —
     not into a new task and not into a separate notes store. The next agent reads them there.
 
@@ -115,6 +117,8 @@ a candidate for deletion with the reason recorded — not for silent ignoring.
 - [ ] No secrets, no personal paths, no large binaries committed.
 - [ ] Reviewed before the commit: `VERDICT: GREEN`.
 - [ ] `atm update <id> --status done` and `atm index` run; the commit SHA noted in the task body.
+- [ ] A group is `done` only through `atm group close`, after its exit review is `done` and its
+      exit criteria are checked.
 
 ## 8. Commits
 

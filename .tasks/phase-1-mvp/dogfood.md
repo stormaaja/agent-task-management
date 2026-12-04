@@ -4,7 +4,7 @@ title: Dogfood — run the phase with atm
 status: todo
 priority: 2
 tags: [dogfood, docs]
-deps: [check-command, cli-writes, group-commands]
+deps: [check-command, cli-writes, group-commands, group-exit]
 created: 2026-12-04T13:05:00Z
 updated: 2026-12-04T13:05:00Z
 ---
@@ -23,8 +23,10 @@ ones.
       `make check`, review, commit, close.
 - [ ] `atm check` reports no findings on this repository and its exit code gates the pre-commit
       hook or the make target.
-- [ ] The next phase (or the next tasks) is created with `atm group new` plus `atm new`, proving
-      the group workflow.
+- [ ] The phase is closed the intended way: the exit review is `done`, its findings recorded, and
+      `atm group close phase-1-mvp` succeeds.
 - [ ] `docs/development.md` and `AGENTS.md` are corrected where the dogfood showed they were
       wrong.
+- [ ] The next phase (or the next tasks) is created with `atm group new` plus `atm new`, proving
+      the group workflow.
 - [ ] The task body records what hurt and what worked.

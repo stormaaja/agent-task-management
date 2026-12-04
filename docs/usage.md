@@ -124,6 +124,11 @@ updated: 2026-12-04T14:00:00Z
 
 Goal, scope, out of scope, acceptance criteria — written by hand.
 
+## Exit criteria
+
+- [ ] a task can be created and listed
+- [ ] the store round-trips without losing a hand edit
+
 ## Tasks
 
 <!-- atm:tasks -->
@@ -143,6 +148,9 @@ Goal, scope, out of scope, acceptance criteria — written by hand.
 
 The project root index uses `kind: project` and its H1 is the project title. The spec prose is
 yours; the tool only touches the managed blocks.
+
+`## Exit criteria` is the one heading with a meaning: `group close` requires every checkbox
+below it to be checked. The heading is matched case-insensitively; any other prose is ignored.
 
 ### 4.3 Statuses
 
@@ -176,6 +184,8 @@ atm [--dir PATH] [--json] <command> [flags] [args]
 | `group new NAME --kind K [--title T] [--parent G] [--order N]` | Create a group and its index |
 | `group list` | List groups with task counts |
 | `group show NAME` | Print a group's index |
+| `group review NAME` | Create the next exit-review task for `NAME`, depending on every other task in the group |
+| `group close NAME` | Mark `NAME` done, if its tasks are closed, its newest exit review is done and its exit criteria are checked |
 | `index [GROUP]` | Regenerate managed blocks |
 | `check` | Validate the store |
 | `mcp` | Serve MCP on stdin/stdout (section 8) |
@@ -220,6 +230,43 @@ error: cli-init is a dependency of mcp-server; use --force
 
 Body input on `new` and `update`: `--body TEXT`, `--body -` to read stdin, or `--body-file
 PATH`. With `update`, `--tags ""` clears every tag and `--body -` replaces the body.
+
+`next` prints a hint after the ready tasks when a group has no open tasks and is not yet `done`:
+
+```console
+$ atm next
+phase-1-mvp: no open tasks — run atm group review phase-1-mvp
+```
+
+### 5.3 Group exit
+
+A group is closed in two steps, and the second step is a check, not a formality.
+
+```console
+$ atm group review phase-1-mvp
+created phase-1-mvp-exit-review (.tasks/phase-1-mvp/phase-1-mvp-exit-review.md)
+
+$ atm show phase-1-mvp-exit-review    # work through the criteria
+
+$ atm group close phase-1-mvp
+error: 2 exit criteria unchecked; 1 task open (cli-writes)
+
+$ atm group close phase-1-mvp
+closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
+```
+
+- `group review` creates `NAME-exit-review` with `deps` on every other task in the group; the
+  next one is `NAME-exit-review-2`, and so on. It refuses while an exit-review task is open.
+- The review task verifies each exit criterion against the implementation, records evidence and
+  a `GREEN` or `BLOCKED` verdict in its body, and creates follow-up tasks for anything that
+  failed. It does not fix code itself.
+- When the review found gaps, it queues the next review after creating the fix tasks; that
+  review depends on them, so it cannot run early.
+- `group close` refuses unless every task is `done` or `dropped`, the newest exit-review task is
+  `done` and every checkbox under `## Exit criteria` is checked. On success it sets
+  `status: done` and refreshes the parent index.
+- Closing is not a promise that the group cannot be reopened: edit the status and add tasks when
+  scope returns. The tool does not hide history.
 
 ## 6. Managed blocks
 

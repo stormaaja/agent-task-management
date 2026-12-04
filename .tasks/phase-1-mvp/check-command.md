@@ -12,7 +12,7 @@ updated: 2026-12-04T13:05:00Z
 ## Context
 
 `check` is the single definition of a valid store, and the one command a hook, an agent or a
-human can trust without reading the code. See [design §7](../../docs/design.md#7-validation).
+human can trust without reading the code. See [design §8](../../docs/design.md#8-validation).
 
 ## Acceptance
 

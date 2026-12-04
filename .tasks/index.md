@@ -2,7 +2,7 @@
 kind: project
 status: active
 created: 2026-12-04T11:50:01Z
-updated: 2026-12-04T13:10:00Z
+updated: 2026-12-04T13:40:00Z
 ---
 
 # agent-task-management
@@ -19,5 +19,5 @@ binary (`atm`) and an MCP server are the only tooling.
 <!-- atm:groups -->
 | group | kind | status | tasks | done |
 | --- | --- | --- | --- | --- |
-| phase-1-mvp | phase | planned | 12 | 1 |
+| phase-1-mvp | phase | planned | 14 | 1 |
 <!-- /atm:groups -->

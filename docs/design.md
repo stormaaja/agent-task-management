@@ -95,7 +95,31 @@ So the index is split in two halves:
 The tables are derived, never edited. `atm check` compares them with the store, so a hand edit
 that skipped `atm index` is reported instead of silently merged.
 
-## 7. Validation
+## 7. Group exit
+
+A group ends twice, and the two moments are different:
+
+- the **work** ends when its last task is closed;
+- the **group** ends when someone has checked the spec against what shipped, and the tool agrees.
+
+The spec lives in the index: a hand-written `## Exit criteria` checklist. That is the contract a
+review is judged against, and nobody can quietly widen it after the fact.
+
+The review is a task, not prose. `group review` creates `<group>-exit-review[-n]` with `deps` on
+every other task in the group, so `next` offers it last and no agent has to remember it. The
+review task does not fix anything: it checks each criterion against the implementation, records
+the evidence and the verdict, and, when something fails, creates the fix tasks and queues the
+next review. A follow-up review depends on the fix tasks, so it runs after them.
+
+`group close` is the mechanical half. It refuses unless every task in the group is `done` or
+`dropped`, the newest exit-review task is `done`, and every exit-criteria checkbox is checked.
+A group is never marked `done` by hand or by assertion; the agent asks, and the store answers.
+
+This keeps one review loop per group instead of a review culture that depends on someone
+remembering to look. The loop terminates: each pass leaves concrete fix tasks behind, and the
+newest review stays the gate until it records a green verdict.
+
+## 8. Validation
 
 `check` is the single place that knows what a valid store is. It reports:
 
@@ -111,7 +135,7 @@ that skipped `atm index` is reported instead of silently merged.
 Findings are printed one per line with a path, and `check` exits `4` when there is any. A
 pre-commit hook or a CI job can rely on the exit code alone.
 
-## 8. Concurrency and atomicity
+## 9. Concurrency and atomicity
 
 - Every task is its own file, so parallel edits by different agents rarely touch the same path.
 - Writes go to a temporary file in the same directory and are renamed into place; permissions
@@ -121,7 +145,7 @@ pre-commit hook or a CI job can rely on the exit code alone.
 - No lock files, no database, no state outside the folder. The MCP server keeps no cache and
   reads from disk on every call.
 
-## 9. Non-goals for v0
+## 10. Non-goals for v0
 
 - due dates, scheduling, estimates, assignees, time tracking
 - comments, notifications, web UI, HTTP MCP transport
@@ -130,7 +154,7 @@ pre-commit hook or a CI job can rely on the exit code alone.
 - workflow enforcement beyond the status set
 - release tooling and packaging
 
-## 10. Roadmap
+## 11. Roadmap
 
 The MVP is one phase, built in five milestones. The tasks live in
 `.tasks/phase-1-mvp/` and are tracked with the tool from the moment it can write.
@@ -139,14 +163,14 @@ The MVP is one phase, built in five milestones. The tasks live in
 | --- | --- |
 | M1 store | task model and frontmatter, group index parsing, managed block rendering, resolution, `init`, `check` |
 | M2 reads | `show`, `list`, `search`, `next`, JSON output |
-| M3 writes | `new`, `update`, `move`, `rm`, `group new/list/show`, `index`, automatic block refresh |
+| M3 writes | `new`, `update`, `move`, `rm`, `group new/list/show/review/close`, `index`, automatic block refresh |
 | M4 MCP | `internal/mcpserver` over the store, tool set, instructions, config docs |
 | M5 dogfood | create the remaining phase's tasks with `atm`, README, pi skill, end-to-end pass |
 
 Every milestone is test-first: `make check` (gofmt, `go vet`, `go test -race`) must be green
 before a commit.
 
-## 11. Open questions
+## 12. Open questions
 
 - Should `review` be a sixth status? Deferred until the dogfood shows a need.
 - Should groups carry a free-form `owner` or `starts`/`ends`? Deferred.

@@ -40,6 +40,9 @@ reference and the MCP tools.
   command is missing, edit the files by hand.
 - **R10 Tests own time and the filesystem.** Inject the clock, use `t.TempDir()`, never touch
   the network or a real home directory.
+- **R11 Groups close through an exit review.** The last task in a group verifies the index's
+  exit criteria, and `atm group close` refuses while a task is open, the newest review is not
+  `done` or a criterion is unchecked. Never mark a group `done` by hand.
 
 ## Where things are
 

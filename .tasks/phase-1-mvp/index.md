@@ -51,7 +51,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | id | title | status |
 | --- | --- | --- |
 | check-command | check validates the store | todo |
-| cli-reads | CLI reads — show, list, search, next | todo |
+| cli-reads | CLI reads — show, list, search, next | doing |
 | cli-writes | CLI writes — new, update, move, rm | todo |
 | dogfood | Dogfood — run the phase with atm | todo |
 | group-commands | Group commands — new, list, show | todo |

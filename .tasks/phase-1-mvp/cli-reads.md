@@ -1,12 +1,12 @@
 ---
 id: cli-reads
 title: CLI reads — show, list, search, next
-status: todo
+status: doing
 priority: 1
 tags: [cli]
 deps: [store-layout]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-04T13:05:00Z
+updated: 2026-12-04T18:36:35Z
 ---
 
 ## Context

@@ -1,0 +1,15 @@
+{
+  "id": "a-done",
+  "title": "Store layout and resolution",
+  "status": "done",
+  "priority": 2,
+  "tags": [
+    "store"
+  ],
+  "deps": [],
+  "group": "phase-one",
+  "created": "2026-12-04T13:00:00Z",
+  "updated": "2026-12-04T14:00:00Z",
+  "path": "$TASKS/phase-one/a-done.md",
+  "body": ""
+}

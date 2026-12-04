@@ -180,12 +180,12 @@ atm [--dir PATH] [--json] <command> [flags] [args]
 | `init` | Create `.tasks/index.md`; error if it exists |
 | `new TITLE [--group G] [--id ID] [--priority N] [--tag t]... [--dep ID]... [--body -]` | Create a task in `G` (default: the only group, or the root) |
 | `show ID` | Print a task |
-| `list [--group G] [--status S]... [--tag t]... [--priority N]` | List tasks, sorted by group order then id |
-| `search KEYWORDS... [--status S] [--tag t] [--group G]` | Find tasks, best match first |
+| `list [--group G] [--status S]... [--tag t]... [--priority N] [--full]` | List tasks, sorted by group order then id |
+| `search KEYWORDS... [--status S] [--tag t] [--group G] [--full]` | Find tasks, best match first |
 | `update ID [--title T] [--status S] [--priority N] [--add-tag] [--remove-tag] [--add-dep] [--remove-dep] [--body -]` | Change only the given fields |
 | `move ID --group G` | Move a task to another group |
 | `rm ID [--force]` | Delete a task; refuses while another task depends on it |
-| `next [--limit N] [--group G]` | Ready tasks: `todo`, all deps `done`; priority, then group order, then id |
+| `next [--group G] [--tag t]... [--limit N] [--full]` | Ready tasks: `todo`, all deps `done`; priority, then group order, then id |
 | `group new NAME --kind K [--title T] [--parent G] [--order N]` | Create a group and its index |
 | `group list` | List groups with task counts |
 | `group show NAME` | Print a group's index |
@@ -221,10 +221,10 @@ $ atm update cli-init --status doing
 updated cli-init (.tasks/phase-1-mvp/cli-init.md)
 
 $ atm list --status doing
-cli-init  CLI init and flags  doing  [phase-1-mvp]
+cli-init  CLI init and flags  doing
 
 $ atm next --limit 3
-store-layout  Store layout and resolution  todo  [phase-1-mvp, priority 2]
+store-layout  Store layout and resolution  todo  [store]
 
 $ atm move cli-init --group phase-2-import
 moved cli-init to phase-2-import
@@ -300,9 +300,9 @@ closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 
 ## 7. JSON output
 
-With `--json`, every command except `mcp` and `help` prints JSON. `show`, `new` and `update`
-print the full task including `body`; `list`, `search` and `next` print an array of tasks
-without the body unless `--full` is given.
+With `--json`, every command except `mcp`, `help` and `version` prints JSON. `show`, `new` and
+`update` print the full task including `body`; `list`, `search` and `next` print an array of
+tasks without the body unless `--full` is given.
 
 ```json
 {

@@ -1,0 +1,19 @@
+[
+  {
+    "id": "b-todo",
+    "title": "Parse the frontmatter",
+    "status": "todo",
+    "priority": 2,
+    "tags": [
+      "format",
+      "store"
+    ],
+    "deps": [
+      "a-done"
+    ],
+    "group": "phase-one",
+    "created": "2026-12-04T13:00:00Z",
+    "updated": "2026-12-04T14:00:00Z",
+    "path": "$TASKS/phase-one/b-todo.md"
+  }
+]

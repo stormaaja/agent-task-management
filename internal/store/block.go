@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -167,8 +168,9 @@ func (s *Store) RefreshIndex(g *Group) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", g.Path, err)
 	}
+	eol := lineEnding(src)
 	for _, b := range blocks {
-		if next, err = writeBlock(next, b.kind, b.text); err != nil {
+		if next, err = writeBlock(next, b.kind, b.text, eol); err != nil {
 			return false, fmt.Errorf("%s: %w", g.Path, err)
 		}
 	}
@@ -190,8 +192,8 @@ func (s *Store) RefreshIndex(g *Group) (bool, error) {
 }
 
 // writeBlock replaces the block of kind in body with text, or appends it when the body has none.
-func writeBlock(body string, kind BlockKind, text string) (string, error) {
-	text = withLineEnding(text, lineEnding(body))
+func writeBlock(body string, kind BlockKind, text, eol string) (string, error) {
+	text = withLineEnding(text, eol)
 	start, end, ok, err := blockSpan(body, kind)
 	if err != nil {
 		return "", err
@@ -199,22 +201,24 @@ func writeBlock(body string, kind BlockKind, text string) (string, error) {
 	if ok {
 		return body[:start] + text + body[end:], nil
 	}
-	return appendBlock(body, kind, text), nil
+	return appendBlock(body, kind, text, eol), nil
 }
 
 // appendBlock puts text at the end of body, after a blank line separator and under the block's
 // heading when the body has no such heading yet.
-func appendBlock(body string, kind BlockKind, text string) string {
-	eol := lineEnding(body)
+func appendBlock(body string, kind BlockKind, text, eol string) string {
 	var b strings.Builder
 	b.WriteString(body)
-	if b.Len() > 0 {
-		if !strings.HasSuffix(body, eol) {
-			b.WriteString(eol)
+	// A body that does not end in a blank line gets one, whatever its last line's ending is.
+	// An empty body gets nothing, so the appended block starts the file.
+	trailing := 0
+	if body != "" {
+		for i := len(body) - 1; i >= 0 && body[i] == '\n'; i-- {
+			trailing++
 		}
-		if !strings.HasSuffix(body, eol+eol) {
-			b.WriteString(eol)
-		}
+	}
+	for ; body != "" && trailing < 2; trailing++ {
+		b.WriteString(eol)
 	}
 	if heading := blockHeading(kind); !hasHeading(body, heading) {
 		b.WriteString("## " + heading + eol + eol)
@@ -284,17 +288,26 @@ func blockSpan(body string, kind BlockKind) (start, end int, ok bool, err error)
 	return start, end, ok, nil
 }
 
-// lineEnding is the line ending the body already uses: CRLF when it has one, LF otherwise.
-func lineEnding(body string) string {
-	if strings.Contains(body, "\r\n") {
+// lineEnding is the line ending a document uses, decided by its frontmatter: the opening "---"
+// line ends with CRLF or with LF. A document with no body is therefore decided the same way as
+// one with a CRLF body, and refresh and Render always agree. A body with a different ending is
+// normalised to this one.
+func lineEnding(src []byte) string {
+	if bytes.HasPrefix(src, []byte("---\r\n")) {
 		return "\r\n"
 	}
 	return "\n"
 }
 
-// withLineEnding rewrites \n in text as eol.
+// lfBody rewrites the CRLF endings in a body as LF, so that Render can convert the whole
+// document to one ending at the end.
+func lfBody(body string) string {
+	return strings.ReplaceAll(body, "\r\n", "\n")
+}
+
+// withLineEnding rewrites \n in text as eol; an empty eol means LF.
 func withLineEnding(text, eol string) string {
-	if eol == "\n" {
+	if eol == "" || eol == "\n" {
 		return text
 	}
 	return strings.ReplaceAll(text, "\n", eol)

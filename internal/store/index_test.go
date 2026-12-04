@@ -237,6 +237,53 @@ owner: human
 	}
 }
 
+func TestGroupRenderKeepsCRLF(t *testing.T) {
+	got, err := ParseGroupIndex(groupIndexPath, []byte(crlf(groupIndexSrc)))
+	if err != nil {
+		t.Fatalf("ParseGroupIndex: %v", err)
+	}
+	if rendered := string(got.Render()); rendered != crlf(groupIndexSrc) {
+		t.Errorf("Render =\n%q\nwant\n%q", rendered, crlf(groupIndexSrc))
+	}
+}
+
+func TestGroupRenderNormalizesMixedLineEndings(t *testing.T) {
+	tests := []struct {
+		name   string
+		src    string
+		ending string
+	}{
+		{
+			name:   "CRLF frontmatter, LF body",
+			src:    "---\r\n" + crlf("kind: phase\ncreated: 2026-12-04T11:50:01Z\nupdated: 2026-12-04T11:50:01Z\n") + "---\r\n# T\n",
+			ending: "\r\n",
+		},
+		{
+			name:   "LF frontmatter, one CRLF body line",
+			src:    "---\nkind: phase\ncreated: 2026-12-04T11:50:01Z\nupdated: 2026-12-04T11:50:01Z\n---\n# T\r\n",
+			ending: "\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseGroupIndex(groupIndexPath, []byte(tt.src))
+			if err != nil {
+				t.Fatalf("ParseGroupIndex: %v", err)
+			}
+			rendered := string(got.Render())
+			if tt.ending == "\n" && strings.Contains(rendered, "\r") {
+				t.Errorf("Render kept a CR:\n%q", rendered)
+			}
+			if tt.ending == "\r\n" && strings.Contains(strings.ReplaceAll(rendered, "\r\n", ""), "\n") {
+				t.Errorf("Render left an LF line:\n%q", rendered)
+			}
+			if !strings.HasSuffix(rendered, "# T"+tt.ending) {
+				t.Errorf("Render body does not end with %q: %q", tt.ending, rendered)
+			}
+		})
+	}
+}
+
 func TestGroupRenderOmitsZeroOrder(t *testing.T) {
 	got := &Group{
 		Name:    "phase-1-mvp",

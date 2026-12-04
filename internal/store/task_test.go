@@ -546,6 +546,100 @@ func TestTaskRenderNormalizesTags(t *testing.T) {
 	}
 }
 
+// crlf turns every LF in s into CRLF, the way a Windows checkout would look.
+func crlf(s string) string {
+	return strings.ReplaceAll(s, "\n", "\r\n")
+}
+
+func TestTaskRenderKeepsCRLF(t *testing.T) {
+	task, err := ParseTask(taskPath, []byte(crlf(fullTaskSrc)))
+	if err != nil {
+		t.Fatalf("ParseTask() error: %v", err)
+	}
+
+	got := string(task.Render())
+	if want := crlf(fullTaskSrc); got != want {
+		t.Errorf("Render() =\n%q\nwant\n%q", got, want)
+	}
+	for i, line := range strings.Split(got, "\n") {
+		if line == "" {
+			continue
+		}
+		if !strings.HasSuffix(line, "\r") {
+			t.Errorf("line %d lost its CRLF: %q", i+1, line)
+		}
+	}
+}
+
+func TestTaskRenderNormalizesMixedLineEndings(t *testing.T) {
+	// The frontmatter decides: a CRLF document stays CRLF even when the body used LF, and an LF
+	// document stays LF even when the body carried a CRLF line.
+	frontmatter := `id: store-layout
+title: T
+status: todo
+priority: 2
+tags: []
+deps: []
+created: 2026-12-04T13:05:00Z
+updated: 2026-12-04T13:05:00Z
+`
+	tests := []struct {
+		name   string
+		src    string
+		ending string
+	}{
+		{
+			name:   "CRLF frontmatter, LF body",
+			src:    "---\r\n" + crlf(frontmatter) + "---\r\n## Context\n\nBody here.\n",
+			ending: "\r\n",
+		},
+		{
+			name:   "LF frontmatter, one CRLF body line",
+			src:    "---\n" + frontmatter + "---\n## Context\r\n\r\nBody here.\n",
+			ending: "\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			task, err := ParseTask(taskPath, []byte(tt.src))
+			if err != nil {
+				t.Fatalf("ParseTask() error: %v", err)
+			}
+			got := string(task.Render())
+			if tt.ending == "\n" && strings.Contains(got, "\r") {
+				t.Errorf("Render() kept a CR:\n%q", got)
+			}
+			if tt.ending == "\r\n" && strings.Contains(strings.ReplaceAll(got, "\r\n", ""), "\n") {
+				t.Errorf("Render() left an LF line:\n%q", got)
+			}
+			if !strings.HasSuffix(got, "Body here."+tt.ending) {
+				t.Errorf("Render() body does not end with %q: %q", tt.ending, got)
+			}
+		})
+	}
+}
+
+func TestTaskRenderWithNoBodyKeepsTheFrontmatterEnding(t *testing.T) {
+	src := crlf(`---
+id: store-layout
+title: T
+status: todo
+priority: 2
+tags: []
+deps: []
+created: 2026-12-04T13:05:00Z
+updated: 2026-12-04T13:05:00Z
+---
+`)
+	task, err := ParseTask(taskPath, []byte(src))
+	if err != nil {
+		t.Fatalf("ParseTask() error: %v", err)
+	}
+	if got := string(task.Render()); got != src {
+		t.Errorf("Render() =\n%q\nwant\n%q", got, src)
+	}
+}
+
 func TestSlug(t *testing.T) {
 	tests := []struct {
 		in   string

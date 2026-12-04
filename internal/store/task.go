@@ -60,6 +60,9 @@ type Task struct {
 	Body     string
 	// Path is the file the task was read from; empty for a task that was never written.
 	Path string
+	// crlf records that the file used CRLF line endings, so that Render keeps them. A task that
+	// was never read renders with LF.
+	crlf bool
 	// Group is the directory the task sits in, relative to .tasks and slash separated. The
 	// store sets it while loading; the file never stores it.
 	Group string
@@ -101,6 +104,7 @@ func parseTask(path string, src []byte) (*Task, error) {
 		Priority: PriorityNormal,
 		Body:     body,
 		Path:     path,
+		crlf:     lineEnding(src) == "\r\n",
 	}
 	seen := make(map[string]bool, len(fields))
 	var haveCreated, haveUpdated bool
@@ -191,7 +195,9 @@ func parseTask(path string, src []byte) (*Task, error) {
 }
 
 // Render writes the task back in canonical form: the known fields in their documented order,
-// then the preserved unknown fields, then the body verbatim.
+// then the preserved unknown fields, then the body. The document keeps the line ending of the
+// file it was read from — a CRLF file stays CRLF — and a body with mixed endings is normalised
+// to it. A task that was never read is written with LF.
 func (t *Task) Render() []byte {
 	status, priority := t.Status, t.Priority
 	if status == "" {
@@ -222,8 +228,12 @@ func (t *Task) Render() []byte {
 		}
 	}
 	b.WriteString("---\n")
-	b.WriteString(t.Body)
-	return []byte(b.String())
+	b.WriteString(lfBody(t.Body))
+	eol := "\n"
+	if t.crlf {
+		eol = "\r\n"
+	}
+	return []byte(withLineEnding(b.String(), eol))
 }
 
 // splitFrontmatter cuts the leading --- block from the document. The body is everything after

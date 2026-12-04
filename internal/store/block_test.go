@@ -392,6 +392,42 @@ Trailing prose.
 	}
 }
 
+func TestRefreshAndRenderAgreeOnLineEndings(t *testing.T) {
+	// The frontmatter is CRLF and the body is LF: refresh decides by the frontmatter, so the
+	// block is CRLF, and a rewrite normalises the rest to CRLF instead of flipping the file.
+	src := "---\r\nkind: phase\r\nstatus: active\r\ncreated: 2026-12-04T10:00:00Z\r\nupdated: 2026-12-04T10:00:00Z\r\n---\r\n\n# Phase 1\n"
+	dir, path := groupIndexFile(t, src)
+	groupTask(t, dir, "alpha", "Alpha", "todo")
+
+	s := loadNoFindings(t, dir)
+	if wrote, err := s.RefreshIndex(s.Groups[0]); err != nil || !wrote {
+		t.Fatalf("RefreshIndex = %v, %v; want a write", wrote, err)
+	}
+	for _, line := range strings.Split(readFileString(t, path), "\n") {
+		if strings.HasPrefix(line, "|") || strings.HasPrefix(line, "<!-- atm") || strings.HasPrefix(line, "<!-- /atm") {
+			if !strings.HasSuffix(line, "\r") {
+				t.Errorf("refreshed block line is not CRLF: %q", line)
+			}
+		}
+	}
+
+	group, err := ParseGroupIndex(path, []byte(readFileString(t, path)))
+	if err != nil {
+		t.Fatalf("ParseGroupIndex(refreshed): %v", err)
+	}
+	rendered := string(group.Render())
+	if strings.Contains(strings.ReplaceAll(rendered, "\r\n", ""), "\n") {
+		t.Errorf("Render left an LF line in a CRLF document:\n%q", rendered)
+	}
+	reparsed, err := ParseGroupIndex(path, []byte(rendered))
+	if err != nil {
+		t.Fatalf("ParseGroupIndex(rendered): %v", err)
+	}
+	if again := string(reparsed.Render()); again != rendered {
+		t.Errorf("parse-render is not stable:\n%q\nwant\n%q", again, rendered)
+	}
+}
+
 func TestRefreshIndexRejectsBrokenMarkers(t *testing.T) {
 	tests := []struct {
 		name string

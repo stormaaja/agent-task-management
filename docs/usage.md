@@ -114,6 +114,10 @@ Frontmatter is a deliberately small YAML subset: `key: value` scalars, inline `[
 unknown key is kept verbatim, including its own formatting. Timestamps are RFC 3339 UTC; a
 sub-second fraction is kept when a file has one.
 
+A rewrite keeps the line endings the file already uses: the opening `---` line decides, so an
+LF file stays LF and a CRLF file stays CRLF, body included. A file with mixed endings is
+normalised to that one ending, and the managed-block refresh writes its blocks the same way.
+
 ### 4.2 Group index
 
 ```markdown

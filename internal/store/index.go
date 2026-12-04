@@ -53,6 +53,9 @@ type Group struct {
 	// extra holds frontmatter keys this package does not know, raw and in their original
 	// order, so that a rewrite keeps them.
 	extra []rawField
+	// crlf records that the file used CRLF line endings, so that Render keeps them. A group that
+	// was never read renders with LF.
+	crlf bool
 }
 
 // ParseGroupIndex parses one group index. path names the file; the fallback title is its
@@ -80,6 +83,7 @@ func parseGroupIndex(path string, src []byte) (*Group, error) {
 		Path:   path,
 		Status: GroupPlanned,
 		Body:   body,
+		crlf:   lineEnding(src) == "\r\n",
 	}
 	seen := make(map[string]bool, len(fields))
 	var haveCreated, haveUpdated bool
@@ -148,7 +152,9 @@ func parseGroupIndex(path string, src []byte) (*Group, error) {
 }
 
 // Render writes the index back in canonical form: the known fields in their documented order,
-// the preserved unknown fields, then the body verbatim.
+// the preserved unknown fields, then the body. The document keeps the line ending of the file it
+// was read from, and a body with mixed endings is normalised to it. A group that was never read
+// is written with LF.
 func (g *Group) Render() []byte {
 	status := g.Status
 	if status == "" {
@@ -175,8 +181,12 @@ func (g *Group) Render() []byte {
 		}
 	}
 	b.WriteString("---\n")
-	b.WriteString(g.Body)
-	return []byte(b.String())
+	b.WriteString(lfBody(g.Body))
+	eol := "\n"
+	if g.crlf {
+		eol = "\r\n"
+	}
+	return []byte(withLineEnding(b.String(), eol))
 }
 
 // indexTitle returns the first H1 in body that is not inside a fenced code block, or fallback

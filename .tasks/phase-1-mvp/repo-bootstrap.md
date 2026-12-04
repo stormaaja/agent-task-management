@@ -6,7 +6,7 @@ priority: 1
 tags: [docs, build]
 deps: []
 created: 2026-12-04T12:00:00Z
-updated: 2026-12-04T13:05:00Z
+updated: 2026-12-04T13:20:00Z
 ---
 
 ## Context
@@ -32,6 +32,8 @@ reviewer sub-agent before the commit, trunk-based work.
 
 ## Notes
 
+- Commits: `bade07d` (Go skeleton, make targets, pre-commit gate) and `b45e231` (docs routing,
+  the two guides, the design trim, the phase backlog).
 - The docs directory is the split the user asked for: one guide per audience. `usage.md` is the
   contract the CLI is tested against; when a command lands, the doc is already written.
 - Duplication was the risk. `design.md` keeps only the reasoning and the invariants; formats and

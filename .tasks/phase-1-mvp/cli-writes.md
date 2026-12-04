@@ -4,9 +4,9 @@ title: CLI writes — new, update, move, rm
 status: todo
 priority: 1
 tags: [cli, store]
-deps: [cli-reads, index-refresh]
+deps: [cli-reads, index-refresh, line-endings]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-04T13:05:00Z
+updated: 2026-12-04T17:05:00Z
 ---
 
 ## Context

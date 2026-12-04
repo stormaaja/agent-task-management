@@ -57,6 +57,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | group-commands | Group commands — new, list, show | todo |
 | group-exit | Group exit review and close | todo |
 | index-refresh | Managed block rendering and refresh | done |
+| line-endings | Line endings survive a rewrite | todo |
 | mcp-docs | MCP configuration and pi skill | todo |
 | mcp-server | MCP server over the store | todo |
 | phase-1-exit-review | Exit review — phase 1 against its spec | todo |

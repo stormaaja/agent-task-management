@@ -32,6 +32,8 @@ Every later milestone reads or writes through this code.
 
 ## Notes
 
+Commit: `70e6ac6` (implementation), reviewed green before the commit.
+
 - The frontmatter parser is a deliberate YAML subset (scalars, inline `[a, b]` lists, block
   `- item` lists, single and double quotes), because R7 prefers the standard library. Anything
   else is a finding, not a silent guess.

@@ -43,6 +43,10 @@ reference and the MCP tools.
 - **R11 Groups close through an exit review.** The last task in a group verifies the index's
   exit criteria, and `atm group close` refuses while a task is open, the newest review is not
   `done` or a criterion is unchecked. Never mark a group `done` by hand.
+- **R12 Capture work as a task.** When something does not work as it should, when a plan or task
+  is missing something it needs, or when a task spawns follow-up work, create a task for it
+  (`atm new`, or the group index for a plan gap) instead of fixing it silently inside the
+  current change.
 
 ## Where things are
 

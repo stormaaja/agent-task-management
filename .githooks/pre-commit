@@ -1,0 +1,21 @@
+#!/bin/sh
+# Pre-commit gate: `make check` (gofmt + go vet + go test -race). There is no CI server, so this
+# hook is the loop that stops a broken tree from being committed.
+#
+# Installed by `make install-hooks` (which sets core.hooksPath .githooks); git itself is the
+# only mechanism -- no hook framework, no extra dependency.
+#
+# Bypass deliberately, not habitually: `git commit --no-verify`. A commit made that way still
+# has to pass `make check` before it is trusted, and the reviewer step
+# (docs/development.md §6) does not accept "the hook was skipped".
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+echo "pre-commit: make check"
+if ! make check; then
+    echo "pre-commit: make check failed -- the commit is blocked." >&2
+    echo "Fix the failure, or bypass deliberately with 'git commit --no-verify'." >&2
+    exit 1
+fi

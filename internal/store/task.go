@@ -47,7 +47,7 @@ func CheckPriority(p int) bool {
 	return p >= PriorityHigh && p <= PriorityLow
 }
 
-// Task is one task file. The group is not stored: it is the task's directory.
+// Task is one task file. The group is not written to the file: it is the task's directory.
 type Task struct {
 	ID       string
 	Title    string
@@ -60,6 +60,9 @@ type Task struct {
 	Body     string
 	// Path is the file the task was read from; empty for a task that was never written.
 	Path string
+	// Group is the directory the task sits in, relative to .tasks and slash separated. The
+	// store sets it while loading; the file never stores it.
+	Group string
 	// extra holds frontmatter keys this package does not know, raw and in their original
 	// order, so that a rewrite keeps them.
 	extra []rawField

@@ -109,6 +109,11 @@ The group is derived from the path and never stored. Unknown frontmatter keys ar
 when the tool rewrites the file. The body is free Markdown; `## Context`, `## Acceptance` and
 `## Notes` are conventions, not requirements.
 
+Frontmatter is a deliberately small YAML subset: `key: value` scalars, inline `[a, b]` lists and
+`- item` block lists, with single or double quotes. No nesting and no multiline scalars. An
+unknown key is kept verbatim, including its own formatting. Timestamps are RFC 3339 UTC; a
+sub-second fraction is kept when a file has one.
+
 ### 4.2 Group index
 
 ```markdown

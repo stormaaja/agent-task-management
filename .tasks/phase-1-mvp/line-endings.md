@@ -1,12 +1,12 @@
 ---
 id: line-endings
 title: Line endings survive a rewrite
-status: doing
+status: done
 priority: 2
 tags: [store]
 deps: [store-layout]
 created: 2026-12-04T17:05:00Z
-updated: 2026-12-04T19:23:00Z
+updated: 2026-12-04T19:57:47Z
 ---
 
 ## Context
@@ -44,6 +44,8 @@ still renders LF.
 `Render` normalises the body to LF while building the frontmatter and converts the whole
 document once at the end; `RefreshIndex` keeps splicing the original bytes, so prose outside
 the markers is still untouched, its own ending included.
+
+Landed in 22cdfa7.
 
 Blocks `cli-writes`: it depends on this task so that `new`, `update` and `move` never write a
 file with mixed line endings.

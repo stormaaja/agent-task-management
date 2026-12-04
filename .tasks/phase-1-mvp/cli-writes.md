@@ -1,12 +1,12 @@
 ---
 id: cli-writes
 title: "CLI writes — new, update, move, rm"
-status: doing
+status: done
 priority: 1
 tags: [cli, store]
 deps: [cli-reads, index-refresh, line-endings]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-04T19:31:28.36493087Z
+updated: 2026-12-04T19:57:47Z
 ---
 
 ## Context
@@ -55,3 +55,5 @@ inject a fraction the format never carries.
 
 Follow-ups this task surfaced: `title-quoting` (a comma in a title forced a quoted rewrite on
 the first `atm update`).
+
+Landed in e5242ba; `line-endings` in 22cdfa7.

@@ -107,7 +107,8 @@ Findings, decisions, blockers. Append here instead of creating another task.
 
 The group is derived from the path and never stored. Unknown frontmatter keys are preserved
 when the tool rewrites the file. The body is free Markdown; `## Context`, `## Acceptance` and
-`## Notes` are conventions, not requirements.
+`## Notes` are conventions, not requirements. A body written by the tool starts after one blank
+line and ends with a newline.
 
 Frontmatter is a deliberately small YAML subset: `key: value` scalars, inline `[a, b]` lists and
 `- item` block lists, with single or double quotes. No nesting and no multiline scalars. An
@@ -182,12 +183,12 @@ atm [--dir PATH] [--json] <command> [flags] [args]
 | Command | What it does |
 | ------- | ------------ |
 | `init` | Create `.tasks/index.md`; error if it exists |
-| `new TITLE [--group G] [--id ID] [--priority N] [--tag t]... [--dep ID]... [--body -]` | Create a task in `G` (default: the only group, or the root) |
+| `new TITLE [--group G] [--id ID] [--priority N] [--tag t]... [--dep ID]... [--body -|--body-file PATH]` | Create a task in `G` (default: the only group, or the root) |
 | `show ID` | Print a task |
 | `list [--group G] [--status S]... [--tag t]... [--priority N] [--full]` | List tasks, sorted by group order then id |
 | `search KEYWORDS... [--status S] [--tag t] [--group G] [--full]` | Find tasks, best match first |
-| `update ID [--title T] [--status S] [--priority N] [--add-tag] [--remove-tag] [--add-dep] [--remove-dep] [--body -]` | Change only the given fields |
-| `move ID --group G` | Move a task to another group |
+| `update ID [--title T] [--status S] [--priority N] [--tags a,b] [--add-tag t]... [--remove-tag t]... [--add-dep ID]... [--remove-dep ID]... [--body -|--body-file PATH]` | Change only the given fields |
+| `move ID --group G` | Move a task to another group; `--group ""` moves it to the project root |
 | `rm ID [--force]` | Delete a task; refuses while another task depends on it |
 | `next [--group G] [--tag t]... [--limit N] [--full]` | Ready tasks: `todo`, all deps `done`; priority, then group order, then id |
 | `group new NAME --kind K [--title T] [--parent G] [--order N]` | Create a group and its index |
@@ -306,7 +307,7 @@ closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 
 With `--json`, every command except `mcp`, `help` and `version` prints JSON. `show`, `new` and
 `update` print the full task including `body`; `list`, `search` and `next` print an array of
-tasks without the body unless `--full` is given.
+tasks without the body unless `--full` is given, and `move` prints the moved task without it.
 
 ```json
 {
@@ -324,7 +325,7 @@ tasks without the body unless `--full` is given.
 }
 ```
 
-`delete` prints `{"id": "...", "deleted": true}`; `init` prints `{"dir": "..."}`; `check`
+`rm` prints `{"id": "...", "deleted": true}`; `init` prints `{"dir": "..."}`; `check`
 prints `{"findings": [...], "tasks": n, "groups": n}`.
 
 ## 8. MCP server

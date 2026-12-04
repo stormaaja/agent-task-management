@@ -33,6 +33,8 @@ type Env struct {
 	// Now is the clock. The read commands ignore it; commands that write take their
 	// timestamps from it.
 	Now func() time.Time
+	// Stdin is the input a command reads when it is told to (`--body -`).
+	Stdin io.Reader
 }
 
 // Run executes one command and returns its exit code. Output goes to stdout; a failure prints
@@ -100,6 +102,14 @@ func (c *command) dispatch(name string, args []string) error {
 		return c.search(args)
 	case "next":
 		return c.next(args)
+	case "new":
+		return c.new(args)
+	case "update":
+		return c.update(args)
+	case "move":
+		return c.move(args)
+	case "rm":
+		return c.rm(args)
 	case "version":
 		if len(args) > 0 {
 			return failf(ExitUsage, "version takes no arguments")
@@ -244,11 +254,19 @@ Filters for list and search (next takes --group and --tag):
 
 // helpCommands lists the implemented commands, one per line: the same text `atm help COMMAND`
 // prints.
-const helpCommands = `show ID                         Print a task
+const helpCommands = `new TITLE [--group G] [--id ID] [--priority N] [--tag t]... [--dep ID]... [--body -]
+                                Create a task
+show ID                         Print a task
 list [filters] [--priority N] [--full]
                                 List tasks, by group order then id
 search KEYWORDS... [filters] [--full]
                                 Find tasks, best match first
+update ID [--title T] [--status S] [--priority N] [--tags a,b]
+         [--add-tag t]... [--remove-tag t]... [--add-dep ID]...
+         [--remove-dep ID]... [--body -]
+                                Change only the fields you name
+move ID --group G               Move a task to another group
+rm ID [--force]                 Delete a task
 next [--group G] [--tag t]... [--limit N] [--full]
                                 Ready tasks: todo, every dep done
 version                         Print the version

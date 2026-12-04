@@ -18,10 +18,12 @@ var fixedNow = time.Date(2026, 12, 4, 16, 0, 0, 0, time.UTC)
 // harness is a store in a temporary directory plus the process state Run takes from the
 // environment.
 type harness struct {
-	t    *testing.T
-	work string // working directory
-	dir  string // the .tasks directory
-	env  string // ATM_DIR
+	t     *testing.T
+	work  string // working directory
+	dir   string // the .tasks directory
+	env   string // ATM_DIR
+	stdin string // what a command reading stdin sees
+	clock func() time.Time
 }
 
 // newHarness writes files (slash-separated paths under .tasks) and returns the harness.
@@ -46,10 +48,20 @@ func (h *harness) write(name, content string) {
 	}
 }
 
-// run invokes cli.Run with the injected clock and environment.
+// run invokes cli.Run with the injected clock, environment and stdin.
 func (h *harness) run(args ...string) (stdout, stderr string, code int) {
 	var out, errOut bytes.Buffer
-	code = cli.Run(args, cli.Env{WorkDir: h.work, EnvDir: h.env, Now: func() time.Time { return fixedNow }}, &out, &errOut)
+	clock := h.clock
+	if clock == nil {
+		clock = func() time.Time { return fixedNow }
+	}
+	env := cli.Env{
+		WorkDir: h.work,
+		EnvDir:  h.env,
+		Now:     clock,
+		Stdin:   strings.NewReader(h.stdin),
+	}
+	code = cli.Run(args, env, &out, &errOut)
 	return out.String(), errOut.String(), code
 }
 

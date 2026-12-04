@@ -52,12 +52,12 @@ After this phase, the remaining phases are created and tracked with the tool its
 | --- | --- | --- |
 | check-command | check validates the store | todo |
 | cli-reads | CLI reads — show, list, search, next | done |
-| cli-writes | CLI writes — new, update, move, rm | todo |
+| cli-writes | CLI writes — new, update, move, rm | doing |
 | dogfood | Dogfood — run the phase with atm | todo |
 | group-commands | Group commands — new, list, show | todo |
 | group-exit | Group exit review and close | todo |
 | index-refresh | Managed block rendering and refresh | done |
-| line-endings | Line endings survive a rewrite | todo |
+| line-endings | Line endings survive a rewrite | doing |
 | mcp-docs | MCP configuration and pi skill | todo |
 | mcp-server | MCP server over the store | todo |
 | phase-1-exit-review | Exit review — phase 1 against its spec | todo |
@@ -65,4 +65,5 @@ After this phase, the remaining phases are created and tracked with the tool its
 | repo-bootstrap | Docs routing and Go skeleton | done |
 | store-layout | Store resolution, group indexes and loading | done |
 | task-format | Task model, frontmatter and slugs | done |
+| title-quoting | Scalars keep their bare form | todo |
 <!-- /atm:tasks -->

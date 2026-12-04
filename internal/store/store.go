@@ -268,3 +268,247 @@ func writeFileAtomic(path string, data []byte) error {
 	}
 	return os.Rename(name, path)
 }
+
+// NotFound is an error about something the store does not hold: a task, a group or a
+// dependency. The CLI and the MCP server map it to their own "not found" answer; the store
+// itself never carries an exit code.
+type NotFound struct{ msg string }
+
+func (e *NotFound) Error() string { return e.msg }
+
+func notFoundf(format string, a ...any) error {
+	return &NotFound{msg: fmt.Sprintf(format, a...)}
+}
+
+// Conflict is an error about a request the store refuses because of the state it is in: a taken
+// id, a task another task depends on, a file that is already there.
+type Conflict struct{ msg string }
+
+func (e *Conflict) Error() string { return e.msg }
+
+func conflictf(format string, a ...any) error {
+	return &Conflict{msg: fmt.Sprintf(format, a...)}
+}
+
+// AddTask writes t as a new task file in its group and refreshes the indexes it touched. It
+// refuses a task that is not valid on its own, an id that is already taken, a group that does
+// not exist and a dependency that does not exist — before anything is written.
+func (s *Store) AddTask(t *Task) error {
+	if t == nil {
+		return errors.New("add: no task")
+	}
+	g, err := s.group(t.Group)
+	if err != nil {
+		return err
+	}
+	if err := s.checkTask(t); err != nil {
+		return err
+	}
+	if take := s.Task(t.ID); take != nil {
+		return conflictf("%s", takenIDMessage(t.ID, g.Dir))
+	}
+
+	path := filepath.Join(s.groupPath(g), t.ID+".md")
+	if _, statErr := os.Stat(path); statErr == nil {
+		return conflictf("%s is already there", path)
+	} else if !errors.Is(statErr, fs.ErrNotExist) {
+		return fmt.Errorf("add: %w", statErr)
+	}
+
+	t.Path = path
+	t.Group = g.Dir
+	if err := writeFileAtomic(path, t.Render()); err != nil {
+		return fmt.Errorf("add: %w", err)
+	}
+	s.Tasks = append(s.Tasks, t)
+	s.sortTasks()
+	return s.refreshIndexes(g.Dir)
+}
+
+// SaveTask writes t back over the file it was read from and refreshes the indexes it touched.
+// The task keeps its id and its path; only the fields it carries change.
+func (s *Store) SaveTask(t *Task) error {
+	if t == nil {
+		return errors.New("save: no task")
+	}
+	if t.Path == "" {
+		return fmt.Errorf("save: task %q has no file", t.ID)
+	}
+	if g, err := s.group(t.Group); err != nil {
+		return err
+	} else if g.Dir != t.Group {
+		return fmt.Errorf("save: group of %q is %q", t.ID, t.Group)
+	}
+	if err := s.checkTask(t); err != nil {
+		return err
+	}
+	if err := writeFileAtomic(t.Path, t.Render()); err != nil {
+		return fmt.Errorf("save: %w", err)
+	}
+	return s.refreshIndexes(t.Group)
+}
+
+// MoveTask renames the file of t into the group dir, keeping the id and the bytes, and refreshes
+// both groups. The task's Group and Path follow the file.
+func (s *Store) MoveTask(t *Task, dir string) error {
+	if t == nil {
+		return errors.New("move: no task")
+	}
+	if t.Path == "" {
+		return fmt.Errorf("move: task %q has no file", t.ID)
+	}
+	dest, err := s.group(dir)
+	if err != nil {
+		return err
+	}
+	if dest.Dir == t.Group {
+		return nil
+	}
+
+	path := filepath.Join(s.groupPath(dest), t.ID+".md")
+	if _, statErr := os.Stat(path); statErr == nil {
+		return conflictf("%s is already there", path)
+	} else if !errors.Is(statErr, fs.ErrNotExist) {
+		return fmt.Errorf("move: %w", statErr)
+	}
+
+	from := t.Group
+	if err := os.Rename(t.Path, path); err != nil {
+		return fmt.Errorf("move: %w", err)
+	}
+	t.Path = path
+	t.Group = dest.Dir
+	s.sortTasks()
+	if err := s.refreshIndexes(from); err != nil {
+		return err
+	}
+	return s.refreshIndexes(dest.Dir)
+}
+
+// RemoveTask deletes the file of the task id and refreshes the indexes it touched. It refuses
+// while another task depends on it, unless force is set.
+func (s *Store) RemoveTask(id string, force bool) error {
+	t := s.Task(id)
+	if t == nil {
+		return notFoundf("no task with id %q", id)
+	}
+	if !force {
+		if dependent := s.Dependent(id); dependent != "" {
+			return conflictf("%s is a dependency of %s; use --force", id, dependent)
+		}
+	}
+	if t.Path == "" {
+		return fmt.Errorf("remove: task %q has no file", id)
+	}
+	if err := os.Remove(t.Path); err != nil {
+		return fmt.Errorf("remove: %w", err)
+	}
+	s.removeTask(t)
+	return s.refreshIndexes(t.Group)
+}
+
+// Dependent returns the id of a task that depends on id, the smallest when several do, or "".
+func (s *Store) Dependent(id string) string {
+	for _, task := range s.Tasks {
+		if task.ID == id {
+			continue
+		}
+		for _, dep := range task.Deps {
+			if dep == id {
+				return task.ID
+			}
+		}
+	}
+	return ""
+}
+
+// NormalizeBody puts a body into the form the tool writes: exactly one blank line after the
+// frontmatter and a final newline. An empty body stays empty.
+func NormalizeBody(body string) string {
+	body = strings.TrimRight(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
+	body = strings.TrimLeft(body, "\n")
+	if body == "" {
+		return ""
+	}
+	return "\n" + body + "\n"
+}
+
+// group resolves a group by directory or name; the project root is "". A store without an
+// index.md has no groups at all.
+func (s *Store) group(dir string) (*Group, error) {
+	g := s.Group(dir)
+	if g == nil {
+		return nil, notFoundf("no group %q", dir)
+	}
+	return g, nil
+}
+
+// groupPath is the directory of g on disk.
+func (s *Store) groupPath(g *Group) string {
+	if g.Dir == "" {
+		return s.Dir
+	}
+	return filepath.Join(s.Dir, filepath.FromSlash(g.Dir))
+}
+
+// checkTask validates the fields a task must satisfy on its own and against the store.
+func (s *Store) checkTask(t *Task) error {
+	if !isSlug(t.ID) {
+		return fmt.Errorf("id %q is not a slug", t.ID)
+	}
+	if strings.TrimSpace(t.Title) == "" {
+		return fmt.Errorf("title is empty")
+	}
+	for _, dep := range t.Deps {
+		if dep == t.ID {
+			return conflictf("%s cannot depend on itself", t.ID)
+		}
+		if s.Task(dep) == nil {
+			return notFoundf("no task with id %q", dep)
+		}
+	}
+	return nil
+}
+
+// sortTasks keeps the model in the order Load produces.
+func (s *Store) sortTasks() {
+	sort.SliceStable(s.Tasks, func(i, j int) bool { return s.Tasks[i].ID < s.Tasks[j].ID })
+}
+
+// removeTask drops t from the model.
+func (s *Store) removeTask(t *Task) {
+	kept := s.Tasks[:0]
+	for _, task := range s.Tasks {
+		if task != t {
+			kept = append(kept, task)
+		}
+	}
+	s.Tasks = kept
+}
+
+// refreshIndexes regenerates the managed blocks of the group's index and of every group above
+// it, because a task changes its own group's table and the task and done counts its parent
+// lists. The project root is refreshed last; a missing index is skipped, since the loader
+// already reported it.
+func (s *Store) refreshIndexes(dir string) error {
+	for {
+		if g := s.Group(dir); g != nil {
+			if _, err := s.RefreshIndex(g); err != nil {
+				return err
+			}
+		}
+		if dir == "" {
+			return nil
+		}
+		dir = parentDir(dir)
+	}
+}
+
+// takenIDMessage explains a taken id and suggests the group-prefixed id the docs promise.
+func takenIDMessage(id, dir string) string {
+	suggestion := Slug(Slug(strings.ReplaceAll(dir, "/", "-")) + "-" + id)
+	if dir == "" || suggestion == id || suggestion == "" {
+		return fmt.Sprintf("id %q is taken", id)
+	}
+	return fmt.Sprintf("id %q is taken; try %q", id, suggestion)
+}

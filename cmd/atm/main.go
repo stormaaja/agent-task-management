@@ -17,6 +17,6 @@ func main() {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(cli.ExitError)
 	}
-	env := cli.Env{WorkDir: work, EnvDir: os.Getenv("ATM_DIR"), Now: time.Now}
+	env := cli.Env{WorkDir: work, EnvDir: os.Getenv("ATM_DIR"), Now: time.Now, Stdin: os.Stdin}
 	os.Exit(cli.Run(os.Args[1:], env, os.Stdout, os.Stderr))
 }

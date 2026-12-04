@@ -63,5 +63,5 @@ After this phase, the remaining phases are created and tracked with the tool its
 | readme | README front page | todo |
 | repo-bootstrap | Docs routing and Go skeleton | done |
 | store-layout | Store resolution, group indexes and loading | todo |
-| task-format | Task model, frontmatter and slugs | todo |
+| task-format | Task model, frontmatter and slugs | doing |
 <!-- /atm:tasks -->

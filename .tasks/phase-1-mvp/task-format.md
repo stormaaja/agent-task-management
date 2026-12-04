@@ -1,12 +1,12 @@
 ---
 id: task-format
 title: Task model, frontmatter and slugs
-status: todo
+status: doing
 priority: 1
 tags: [store, format]
 deps: [repo-bootstrap]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-04T13:05:00Z
+updated: 2026-12-04T14:31:27Z
 ---
 
 ## Context

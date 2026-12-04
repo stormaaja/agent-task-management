@@ -56,12 +56,12 @@ After this phase, the remaining phases are created and tracked with the tool its
 | dogfood | Dogfood — run the phase with atm | todo |
 | group-commands | Group commands — new, list, show | todo |
 | group-exit | Group exit review and close | todo |
-| index-refresh | Managed block rendering and refresh | todo |
+| index-refresh | Managed block rendering and refresh | done |
 | mcp-docs | MCP configuration and pi skill | todo |
 | mcp-server | MCP server over the store | todo |
 | phase-1-exit-review | Exit review — phase 1 against its spec | todo |
 | readme | README front page | todo |
 | repo-bootstrap | Docs routing and Go skeleton | done |
-| store-layout | Store resolution, group indexes and loading | todo |
+| store-layout | Store resolution, group indexes and loading | done |
 | task-format | Task model, frontmatter and slugs | done |
 <!-- /atm:tasks -->

@@ -227,19 +227,24 @@ func (t *Task) Render() []byte {
 }
 
 // splitFrontmatter cuts the leading --- block from the document. The body is everything after
-// the closing delimiter line, byte for byte.
+// the closing delimiter line, byte for byte. Both LF and CRLF line endings are accepted; the
+// body keeps the ones it has.
 func splitFrontmatter(src []byte) (fm []byte, body string, err error) {
 	s := string(src)
-	if !strings.HasPrefix(s, "---\n") {
+	open := "---\n"
+	if strings.HasPrefix(s, "---\r\n") {
+		open = "---\r\n"
+	}
+	if !strings.HasPrefix(s, open) {
 		return nil, "", fmt.Errorf("missing frontmatter: the file must start with \"---\"")
 	}
-	rest := s[len("---\n"):]
+	rest := s[len(open):]
 	for pos := 0; pos <= len(rest); {
 		line, next := rest[pos:], len(rest)
 		if nl := strings.IndexByte(rest[pos:], '\n'); nl >= 0 {
 			line, next = rest[pos:pos+nl], pos+nl+1
 		}
-		if line == "---" {
+		if strings.TrimSuffix(line, "\r") == "---" {
 			return []byte(rest[:pos]), rest[next:], nil
 		}
 		if next == len(rest) && next == pos {
@@ -251,9 +256,13 @@ func splitFrontmatter(src []byte) (fm []byte, body string, err error) {
 }
 
 // parseFields reads the frontmatter block into ordered raw fields. A line is a continuation of
-// the previous field when it is indented or starts with "-".
+// the previous field when it is indented or starts with "-". A CRLF frontmatter is read like
+// an LF one; the canonical form writes LF.
 func parseFields(fm []byte) ([]rawField, error) {
 	lines := strings.Split(string(fm), "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimSuffix(line, "\r")
+	}
 	if n := len(lines); n > 0 && lines[n-1] == "" {
 		lines = lines[:n-1]
 	}

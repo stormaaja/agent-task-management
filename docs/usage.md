@@ -289,7 +289,11 @@ closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 - `atm:groups` lists subdirectories as `| group | kind | status | tasks | done |`, sorted by
   `order` then name.
 - Any mutating command refreshes the blocks of every index it touched. A missing block is
-  appended at the end of the file, with a `## Tasks` or `## Groups` heading when absent.
+  appended at the end of the file, under a `## Tasks` or `## Groups` heading when the file has
+  none; a block is only added when the group has something to list, so an index does not grow
+  empty tables.
+- Refreshing keeps every byte outside the markers and the file's own line endings (LF or CRLF),
+  and an index whose blocks are already current is not rewritten.
 - `atm index` rewrites the blocks explicitly; `atm check` reports missing or stale blocks and
   exits `4`.
 - Content inside the markers is generated. Edits there are overwritten.

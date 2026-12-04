@@ -114,6 +114,8 @@ next review. A follow-up review depends on the fix tasks, so it runs after them.
 `group close` is the mechanical half. It refuses unless every task in the group is `done` or
 `dropped`, the newest exit-review task is `done`, and every exit-criteria checkbox is checked.
 A group is never marked `done` by hand or by assertion; the agent asks, and the store answers.
+`check` runs the same predicate in reverse, so a group whose status was edited by hand is
+reported just like a group that was never reviewed.
 
 This keeps one review loop per group instead of a review culture that depends on someone
 remembering to look. The loop terminates: each pass leaves concrete fix tasks behind, and the
@@ -131,6 +133,15 @@ newest review stays the gate until it records a green verdict.
 6. `deps` reference existing tasks, no self-dependency, no cycles.
 7. Managed blocks exist and match the store.
 8. Group directory names are slugs.
+
+9. A group with `status: done` must have every task `done` or `dropped`, a `done` exit-review
+   task, and no unchecked exit criteria. Each violated condition is its own finding.
+10. A group that is not `done` and has at least one task but none `todo`, `doing` or `blocked` is
+    reported as ready for review or close.
+
+Rules 9 and 10 are the same predicate that `group close` uses, so a hand-edited status cannot
+hide a half-finished group. The project root is exempt, and a group with no tasks is silent, so
+a new group does not fail the gate before its first task exists.
 
 Findings are printed one per line with a path, and `check` exits `4` when there is any. A
 pre-commit hook or a CI job can rely on the exit code alone.

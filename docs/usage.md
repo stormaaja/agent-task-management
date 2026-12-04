@@ -187,7 +187,7 @@ atm [--dir PATH] [--json] <command> [flags] [args]
 | `group review NAME` | Create the next exit-review task for `NAME`, depending on every other task in the group |
 | `group close NAME` | Mark `NAME` done, if its tasks are closed, its newest exit review is done and its exit criteria are checked |
 | `index [GROUP]` | Regenerate managed blocks |
-| `check` | Validate the store |
+| `check` | Validate the store, including group status against tasks, review and exit criteria |
 | `mcp` | Serve MCP on stdin/stdout (section 8) |
 | `version` | Print the version |
 | `help [COMMAND]` | Print usage |
@@ -265,6 +265,9 @@ closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 - `group close` refuses unless every task is `done` or `dropped`, the newest exit-review task is
   `done` and every checkbox under `## Exit criteria` is checked. On success it sets
   `status: done` and refreshes the parent index.
+- `check` applies the same rules in reverse: a group marked `done` that does not satisfy them is
+  a finding, and a group with no open tasks that is not yet `done` is reported as ready for
+  review or close. A hand-edited status therefore cannot slip through the gate.
 - Closing is not a promise that the group cannot be reopened: edit the status and add tasks when
   scope returns. The tool does not hide history.
 
@@ -361,4 +364,4 @@ means `git mv`, and reviewing work means reading the diff. Two rules keep hand e
 
 1. Do not edit inside the managed blocks; run `atm index` afterwards.
 2. Run `atm check` after a batch of edits — it reports duplicate ids, unknown statuses, missing
-   dependencies, cycles and stale tables.
+   dependencies, cycles, stale tables and group statuses that conflict with their tasks.

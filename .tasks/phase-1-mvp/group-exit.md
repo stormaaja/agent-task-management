@@ -6,7 +6,7 @@ priority: 2
 tags: [cli, store]
 deps: [group-commands, cli-writes]
 created: 2026-12-04T13:40:00Z
-updated: 2026-12-04T13:40:00Z
+updated: 2026-12-04T13:50:00Z
 ---
 
 ## Context
@@ -30,6 +30,10 @@ something to pick up instead of prose to remember.
 - [ ] On success the group frontmatter becomes `status: done`, `updated` moves, and the parent
       index is refreshed.
 - [ ] `next` appends a hint for a group with no open tasks that is not yet `done`.
+- [ ] `check` reports the same conflicting states as a finding: a `done` group that fails any
+      close condition, and a group with tasks but none open that is not `done`.
+- [ ] `close` and `check` share one predicate implementation; tests exercise both directions on
+      the same fixture.
 - [ ] The exit criteria heading is matched case-insensitively and covers list items under it
       only; `- [x]` and `- [X]` both count as checked.
 - [ ] Tests cover: a clean close, each refusal reason, `-2` numbering, a second review after a

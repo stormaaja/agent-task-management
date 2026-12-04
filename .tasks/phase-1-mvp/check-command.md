@@ -20,6 +20,13 @@ human can trust without reading the code. See [design §8](../../docs/design.md#
       `index.md`, an unparsable task, an id that differs from its file name, a duplicate id, an
       unknown status or priority, a dependency on a missing task, a self-dependency, a dependency
       cycle (with the cycle), and a missing or stale managed block.
+- [ ] Reports a `done` group whose tasks are not all `done`/`dropped`, whose newest exit-review
+      task is not `done`, or whose exit criteria are unchecked — one finding per violated
+      condition.
+- [ ] Reports a group that has tasks but none open and is not `done`, as ready for review or
+      close; a group with no tasks is silent.
+- [ ] The group-state rules call the same predicate as `group close`, so the two can never
+      disagree; tests exercise both directions on the same fixture.
 - [ ] A stale block is reported as stale even when the only difference is ordering.
 - [ ] Exit `0` when there are no findings and `4` when there is at least one.
 - [ ] `--json` prints `{"findings": [...], "tasks": n, "groups": n}`.

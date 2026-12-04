@@ -1,0 +1,135 @@
+# Development
+
+How to work in this repository. For the file formats, the CLI reference and the MCP tools, see
+[usage](usage.md); for the reasoning behind them, see [design](design.md).
+
+## 1. Setup
+
+Go 1.27 or newer, and `git`.
+
+```sh
+git clone https://github.com/stormaaja/agent-task-management
+cd agent-task-management
+make install-hooks   # git config core.hooksPath .githooks
+make check           # the same gate the pre-commit hook runs
+```
+
+No CI server. The gate is local and has two halves: the mechanical `make check` and the
+reviewer sub-agent that reads the diff before the commit.
+
+## 2. Layout and dependency direction
+
+```text
+cmd/atm/            main: flags, os.Exit, wiring
+internal/cli/       commands, flags, output; calls the store
+internal/store/     resolution, parsing, writing, index blocks, validation
+internal/mcpserver/ MCP tools over the store
+internal/version/   version reporting
+```
+
+Imports point downwards only: `cmd` → `cli`/`mcpserver` → `store`. `store` imports neither CLI
+nor MCP. A package that needs a shared JSON shape defines it where the shape lives.
+
+## 3. Commands
+
+| Command | What it does |
+| ------- | ------------ |
+| `make build` | build `./atm` |
+| `make install` | `go install ./cmd/atm` |
+| `make test` | `go test ./...` |
+| `make test-race` | `go test -race ./...` |
+| `make lint` | `gofmt -l .` (must print nothing) and `go vet ./...` |
+| `make fmt` | format the tree |
+| `make check` | lint + test-race; the commit gate |
+| `make install-hooks` | point git at `.githooks` |
+
+`make check` is the only gate. If it is red, the commit is blocked — fix the tree, or split the
+work until it is green.
+
+## 4. Working a task
+
+1. **Pick.** `atm next` (or, while the command is missing, the first `todo` task in
+   `.tasks/phase-*/index.md` whose `deps` are `done`). Ask if two look equally good.
+2. **Read.** The group's `index.md` for the spec, then the task's body. Read
+   `docs/usage.md` when the change touches formats or commands.
+3. **Claim.** `atm update <id> --status doing`, in the same commit that starts the work. Never
+   claim two tasks.
+4. **Stay on `main`.** `git pull --rebase`, then commit small green steps straight to `main`.
+   No branches, no merges, no force-push. If the work cannot be split into green commits, the
+   task is too big — split it in `.tasks/`.
+5. **Implement TDD (R2).** Failing test → minimal implementation → refactor. Keep the diff
+   scoped; an unrelated cleanup is its own task.
+6. **Verify.** `make check`, plus the task's own acceptance commands.
+7. **Review (R5).** Launch a read-only reviewer sub-agent with the diff base, the acceptance
+   criteria from the task and the checklist in §6. `make check` is green *before* the review
+   starts; fix or argue every blocking finding and review again.
+8. **Commit.** Conventional Commits, task id in the body, for example
+   `feat(store): parse task frontmatter` with `Refs: task-format`.
+9. **Close.** `atm update <id> --status done`; `atm index` refreshes the table.
+10. **Leave the trail.** Durable, non-obvious findings go into the task body under `## Notes` —
+    not into a new task and not into a separate notes store. The next agent reads them there.
+
+## 5. Tests
+
+- Table-driven, through public APIs: the CLI is tested by calling `cli.Run` with `t.TempDir()`
+  and an injected environment (clock, `ATM_DIR`, working directory).
+- No network, no real home directory, no sleeps.
+- Deterministic output: sorted lists, RFC 3339 UTC timestamps from the injected clock.
+- A bug fix starts with a regression test that reproduces the bug.
+- Coverage is not a target; a behaviour without a test is.
+
+## 6. Review checklist
+
+The standard a change is judged by before it is committed. `make check` runs the mechanics; the
+reviewer reads for the rest.
+
+1. **Scope**: does the diff do only what the task says? Unrelated changes need their own task.
+2. **Tests**: is there a test for every behaviour change, and would it fail without the change?
+3. **Determinism**: any map-order output, any `time.Now()` outside the injected clock, any
+   unsorted listing?
+4. **Safety**: are writes atomic (temp file + rename)? Does a partial failure leave the store
+   consistent? Are errors loud and specific?
+5. **Filesystem**: does anything touch a path outside the resolved store or a temp dir?
+6. **Docs**: formats, commands or flags changed → `docs/usage.md` changed in the same commit.
+7. **Secrets**: no tokens, no personal paths, no large binaries.
+8. **Task hygiene**: the task's acceptance criteria are met and marked, its status updated.
+9. **Trail**: did the task teach something durable? It belongs in the task's `## Notes`.
+10. **Visibility**: every new source file is tracked by git or untracked and not ignored.
+
+The reviewer reports findings with `file:line` evidence, marks each **blocking** or not, and
+ends with one line:
+
+```text
+VERDICT: GREEN
+VERDICT: BLOCKED
+```
+
+Blocked means fix or argue in writing, then review again. An item that never finds anything is
+a candidate for deletion with the reason recorded — not for silent ignoring.
+
+## 7. Definition of done
+
+- [ ] The task's acceptance criteria are met, one by one, and marked in its body.
+- [ ] New or changed behaviour has tests; `make check` is green.
+- [ ] `docs/usage.md` updated when a format, command or flag changed.
+- [ ] No secrets, no personal paths, no large binaries committed.
+- [ ] Reviewed before the commit: `VERDICT: GREEN`.
+- [ ] `atm update <id> --status done` and `atm index` run; the commit SHA noted in the task body.
+
+## 8. Commits
+
+Conventional Commits: `type(scope): description`, imperative, lowercase, no trailing period.
+
+- Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `style`, `chore`,
+  `revert`.
+- Scopes: `store`, `cli`, `mcp`, `docs`, `build`, `tasks`.
+- One logical change per commit; the body carries `Refs: <task-id>` and, when a dependency,
+  option or behaviour needed explaining, the reason.
+- A breaking change is `feat(cli)!: ...` or a `BREAKING CHANGE:` footer.
+
+## 9. Repository hygiene
+
+- `.tasks/` is committed, including the index tables. The managed blocks are generated; hand
+  edits inside them are overwritten and `atm check` reports them as stale.
+- Generated binaries (`/atm`) stay untracked.
+- Vendored code and large fixtures are not committed.

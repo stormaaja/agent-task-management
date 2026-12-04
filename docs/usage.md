@@ -1,0 +1,317 @@
+# Usage
+
+`atm` keeps a project's tasks as Markdown files in `.tasks/`, so humans, agents and git all see
+the same source of truth. This page is the reference for using it: the folder layout, the file
+formats, the CLI and the MCP tools.
+
+Status: the contract for v0. Commands land in phase 1; until a command exists, edit the files
+by hand (the formats below are exactly what the tool reads).
+
+## 1. Getting started
+
+If this is the first time using `atm` in a project, run `atm init`; it creates `.tasks/index.md`.
+Then:
+
+```console
+$ atm group new phase-1 --kind phase --title "Phase 1 — Foundation"
+created phase-1 (.tasks/phase-1/index.md)
+
+$ atm new "Store layout and resolution" --group phase-1 --tag store
+created store-layout (.tasks/phase-1/store-layout.md)
+
+$ atm list --group phase-1
+store-layout  Store layout and resolution  todo  [store]
+
+$ atm next
+store-layout  Store layout and resolution  todo  [store]
+```
+
+`--dir PATH` (before or after the command) selects a different store; `--json` makes every
+command print JSON.
+
+## 2. Where the store lives
+
+The `.tasks` directory is resolved as follows; the first match wins:
+
+1. `--dir PATH`
+2. the `ATM_DIR` environment variable
+3. the nearest existing `.tasks/` directory, searching upwards from the current directory and
+   stopping at the git root or the filesystem root
+4. `.tasks/` at the git root
+5. `.tasks/` in the current directory
+
+Relative paths in `--dir` and `ATM_DIR` resolve against the current directory. Any command run
+inside a repository therefore uses `<repo>/.tasks`. The directory is created by `atm init` or by
+the first write.
+
+## 3. Layout
+
+```text
+.tasks/
+  index.md                  kind: project
+  phase-1-mvp/
+    index.md                kind: phase
+    store-layout.md
+    cli-init.md
+  phase-2-import/
+    index.md                kind: phase
+    ...
+```
+
+- Every directory under `.tasks/` is a **group**: a phase, sprint, epic, area or any other
+  bigger step. The `kind` field says which.
+- Every group has an `index.md`: the hand-written spec plus a generated overview table.
+- Tasks sit directly in a group directory. A subdirectory is always a group.
+- Task ids are unique across the whole project, not only inside a group.
+- Nothing else is required. Commit `.tasks/`; git history is the audit trail.
+
+## 4. File formats
+
+### 4.1 Task
+
+```markdown
+---
+id: store-layout
+title: Store layout and resolution
+status: todo
+priority: 2
+tags: [store, format]
+deps: [task-format]
+created: 2026-12-04T14:00:00Z
+updated: 2026-12-04T14:00:00Z
+---
+
+## Context
+
+Why the task exists, constraints, links.
+
+## Acceptance
+
+- [ ] `atm check` validates the store layout
+- [ ] tests cover resolution from a nested directory
+
+## Notes
+
+Findings, decisions, blockers. Append here instead of creating another task.
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `id` | the file name without `.md`; never changes, even when the title does |
+| `title` | one line, plain text; task bodies do not repeat it as an H1 |
+| `status` | `todo`, `doing`, `blocked`, `done` or `dropped` |
+| `priority` | `1` high, `2` normal (default), `3` low |
+| `tags` | lowercase, trimmed, deduplicated, sorted |
+| `deps` | task ids that must be `done` before this task is ready |
+| `created`, `updated` | RFC 3339 UTC; `updated` changes on every write |
+
+The group is derived from the path and never stored. Unknown frontmatter keys are preserved
+when the tool rewrites the file. The body is free Markdown; `## Context`, `## Acceptance` and
+`## Notes` are conventions, not requirements.
+
+### 4.2 Group index
+
+```markdown
+---
+kind: phase
+status: planned
+order: 1
+created: 2026-12-04T14:00:00Z
+updated: 2026-12-04T14:00:00Z
+---
+
+# Phase 1 — MVP
+
+Goal, scope, out of scope, acceptance criteria — written by hand.
+
+## Tasks
+
+<!-- atm:tasks -->
+| id | title | status |
+| --- | --- | --- |
+| store-layout | Store layout and resolution | doing |
+<!-- /atm:tasks -->
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| *(H1)* | the group title; falls back to the directory name |
+| `kind` | a slug: `phase`, `sprint`, `epic`, `area` or your own word |
+| `status` | `planned`, `active`, `done` or `dropped` |
+| `order` | integer sort key, default `0`; ties sort by directory name |
+| `created`, `updated` | RFC 3339 UTC |
+
+The project root index uses `kind: project` and its H1 is the project title. The spec prose is
+yours; the tool only touches the managed blocks.
+
+### 4.3 Statuses
+
+Tasks: `todo` → `doing` → `done`. `blocked` and `dropped` are reachable from any state.
+Transitions are not enforced; `atm check` only validates that the value is known.
+
+### 4.4 Ids and slugs
+
+A slug is lowercase ASCII letters, digits and single dashes, at most 60 characters, no leading
+or trailing dash. An id is the slug of the title unless `--id` is given. A taken id is an error
+that suggests `<group>-<slug>`; the tool never auto-numbers, because stable ids matter more than
+convenience.
+
+## 5. Commands
+
+```text
+atm [--dir PATH] [--json] <command> [flags] [args]
+```
+
+| Command | What it does |
+| ------- | ------------ |
+| `init` | Create `.tasks/index.md`; error if it exists |
+| `new TITLE [--group G] [--id ID] [--priority N] [--tag t]... [--dep ID]... [--body -]` | Create a task in `G` (default: the only group, or the root) |
+| `show ID` | Print a task |
+| `list [--group G] [--status S]... [--tag t]... [--priority N]` | List tasks, sorted by group order then id |
+| `search KEYWORDS... [--status S] [--tag t] [--group G]` | Find tasks, best match first |
+| `update ID [--title T] [--status S] [--priority N] [--add-tag] [--remove-tag] [--add-dep] [--remove-dep] [--body -]` | Change only the given fields |
+| `move ID --group G` | Move a task to another group |
+| `rm ID [--force]` | Delete a task; refuses while another task depends on it |
+| `next [--limit N] [--group G]` | Ready tasks: `todo`, all deps `done`; priority, then group order, then id |
+| `group new NAME --kind K [--title T] [--parent G] [--order N]` | Create a group and its index |
+| `group list` | List groups with task counts |
+| `group show NAME` | Print a group's index |
+| `index [GROUP]` | Regenerate managed blocks |
+| `check` | Validate the store |
+| `mcp` | Serve MCP on stdin/stdout (section 8) |
+| `version` | Print the version |
+| `help [COMMAND]` | Print usage |
+
+- `--dir` and `--json` work before or after the command.
+- Exit codes: `0` success, `1` error, `2` usage error, `3` not found, `4` invalid store or
+  conflict (duplicate id, dependency cycle, stale index).
+- Errors go to stderr as `error: ...`.
+
+### 5.1 Search
+
+- Every keyword must appear, case-insensitively, as a substring of the title, a tag or the body.
+- Every tag filter must match; `--status` and `--group` narrow the set.
+- Ranking: each keyword adds 5 for a title match, 4 for a tag and 1 for a body match. Ties go to
+  the most recently updated task, then the id.
+
+### 5.2 Examples
+
+```console
+$ atm new "CLI init and flags" --group phase-1-mvp --dep store-layout --body - <<'EOF'
+Create the .tasks directory and the root index skeleton.
+EOF
+created cli-init (.tasks/phase-1-mvp/cli-init.md)
+
+$ atm update cli-init --status doing
+updated cli-init (.tasks/phase-1-mvp/cli-init.md)
+
+$ atm list --status doing
+cli-init  CLI init and flags  doing  [phase-1-mvp]
+
+$ atm next --limit 3
+store-layout  Store layout and resolution  todo  [phase-1-mvp, priority 2]
+
+$ atm move cli-init --group phase-2-import
+moved cli-init to phase-2-import
+
+$ atm rm cli-init
+error: cli-init is a dependency of mcp-server; use --force
+```
+
+Body input on `new` and `update`: `--body TEXT`, `--body -` to read stdin, or `--body-file
+PATH`. With `update`, `--tags ""` clears every tag and `--body -` replaces the body.
+
+## 6. Managed blocks
+
+`atm` generates the overview tables between markers:
+
+```markdown
+<!-- atm:tasks -->  ... <!-- /atm:tasks -->
+<!-- atm:groups --> ... <!-- /atm:groups -->
+```
+
+- `atm:tasks` lists the group's tasks as `| id | title | status |`, sorted by file name.
+- `atm:groups` lists subdirectories as `| group | kind | status | tasks | done |`, sorted by
+  `order` then name.
+- Any mutating command refreshes the blocks of every index it touched. A missing block is
+  appended at the end of the file, with a `## Tasks` or `## Groups` heading when absent.
+- `atm index` rewrites the blocks explicitly; `atm check` reports missing or stale blocks and
+  exits `4`.
+- Content inside the markers is generated. Edits there are overwritten.
+
+## 7. JSON output
+
+With `--json`, every command except `mcp` and `help` prints JSON. `show`, `new` and `update`
+print the full task including `body`; `list`, `search` and `next` print an array of tasks
+without the body unless `--full` is given.
+
+```json
+{
+  "id": "store-layout",
+  "title": "Store layout and resolution",
+  "status": "todo",
+  "priority": 2,
+  "tags": ["store"],
+  "deps": [],
+  "group": "phase-1-mvp",
+  "created": "2026-12-04T14:00:00Z",
+  "updated": "2026-12-04T14:00:00Z",
+  "path": "/repo/.tasks/phase-1-mvp/store-layout.md",
+  "body": "## Context\n..."
+}
+```
+
+`delete` prints `{"id": "...", "deleted": true}`; `init` prints `{"dir": "..."}`; `check`
+prints `{"findings": [...], "tasks": n, "groups": n}`.
+
+## 8. MCP server
+
+`atm mcp` serves the store over the Model Context Protocol on stdin/stdout. The store is
+resolved once at startup, the same way as for the CLI, so start the server inside the
+repository or pass `--dir`. Logs go to stderr.
+
+| Tool | Arguments |
+| ---- | --------- |
+| `tasks_list` | `group?`, `status?`, `tags?`, `limit?`, `full?` |
+| `tasks_search` | `query`, `group?`, `status?`, `limit?` |
+| `tasks_get` | `id` |
+| `tasks_add` | `title`, `group?`, `body?`, `priority?`, `tags?`, `deps?` |
+| `tasks_update` | `id`, `title?`, `status?`, `priority?`, `tags?`, `add_tags?`, `remove_tags?`, `add_deps?`, `remove_deps?`, `body?` |
+| `tasks_move` | `id`, `group` |
+| `tasks_next` | `limit?`, `group?` |
+| `tasks_groups` | `parent?` |
+| `tasks_group_add` | `name`, `kind`, `title?`, `parent?`, `order?` |
+| `tasks_index` | `group?` |
+| `tasks_check` | — |
+
+Results use the same JSON shape as `--json`. Problems such as an unknown id, a taken id or an
+update without fields come back as tool errors the agent can read and correct. The server
+instructions tell the agent to read the group index first, mark a task `doing` while working,
+append findings to the task body, and run `tasks_check` after structural changes.
+
+### 8.1 pi
+
+Add the server to `~/.pi/agent/mcp.json` (all projects) or `.pi/mcp.json` (this repository):
+
+```json
+{
+  "mcpServers": {
+    "atm": {
+      "command": "atm",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Check it with `pi mcp list` or `/mcp` inside pi. If the client does not start the server in the
+repository, use an absolute `--dir`.
+
+## 9. Working by hand
+
+The files are the interface: creating a task means writing `.tasks/<group>/<id>.md`, moving one
+means `git mv`, and reviewing work means reading the diff. Two rules keep hand edits safe:
+
+1. Do not edit inside the managed blocks; run `atm index` afterwards.
+2. Run `atm check` after a batch of edits — it reports duplicate ids, unknown statuses, missing
+   dependencies, cycles and stale tables.

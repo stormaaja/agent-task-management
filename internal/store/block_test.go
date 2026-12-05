@@ -519,3 +519,28 @@ func TestRefreshIndexWithoutAGroup(t *testing.T) {
 		t.Error("RefreshIndex(nil) = nil error, want one")
 	}
 }
+
+// TestRefreshAllStopsAtTheFirstFailure pins the contract the callers rely on: what was written
+// before a failure is reported, and nothing after it is attempted. Two groups, of which the first
+// carries a broken marker, so the failure comes from the second index the walk reaches.
+func TestRefreshAllStopsAtTheFirstFailure(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "index.md"), indexSource("project", "active", "\n# Project\n"))
+	writeFile(t, filepath.Join(dir, "phase-a", "index.md"),
+		indexSource("phase", "active", "\n# A\n\n<!-- atm:tasks -->\n"))
+	second := filepath.Join(dir, "phase-b", "index.md")
+	writeFile(t, second, indexSource("phase", "active", "\n# B\n"))
+	writeFile(t, filepath.Join(dir, "phase-b", "alpha.md"), taskWithStatus("alpha", "Alpha", "todo"))
+
+	s := loadNoFindings(t, dir)
+	refreshed, err := s.RefreshAll()
+	if err == nil {
+		t.Fatal("RefreshAll = nil error, want the broken marker")
+	}
+	if len(refreshed) != 1 || refreshed[0].Group.Dir != "" || !refreshed[0].Written {
+		t.Errorf("refreshed = %+v, want the project root alone", refreshed)
+	}
+	if got := readFileString(t, second); strings.Contains(got, "<!-- atm:tasks -->") {
+		t.Errorf("the walk went past the failure:\n%s", got)
+	}
+}

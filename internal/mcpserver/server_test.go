@@ -625,8 +625,12 @@ func TestTasksIndex(t *testing.T) {
 	}
 	write(t, path, strings.Replace(string(src), "| b-todo | Todo task | todo |", "| b-todo | Todo task | done |", 1))
 	c.toolJSON("tasks_index", map[string]any{"group": "phase-one"}, &result)
-	if len(result) != 1 || !result[0].Written {
-		t.Errorf("index = %+v, want a rewrite", result)
+	// The group's index comes first, then the indexes above it, which count its tasks.
+	if len(result) != 2 || result[0].Group != "phase-one" || !result[0].Written {
+		t.Errorf("index = %+v, want a rewrite of the group and a current root", result)
+	}
+	if result[1].Group != "" || result[1].Written {
+		t.Errorf("index = %+v, want the root unchanged", result)
 	}
 	var findings store.CheckJSON
 	c.toolJSON("tasks_check", map[string]any{}, &findings)

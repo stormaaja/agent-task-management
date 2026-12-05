@@ -197,7 +197,7 @@ atm [--dir PATH] [--json] <command> [flags] [args]
 | `group show NAME` | Print a group's index |
 | `group review NAME` | Create the next exit-review task for `NAME`, depending on every other task in the group |
 | `group close NAME` | Mark `NAME` done, if its tasks are closed, its newest exit review is done and its exit criteria are checked |
-| `index [GROUP]` | Regenerate managed blocks |
+| `index [GROUP]` | Refresh the managed blocks of `GROUP` and of every index above it, or of every index; reports each path and whether it was written |
 | `check` | Validate the store, including group status against tasks, review and exit criteria |
 | `mcp` | Serve MCP on stdin/stdout (section 8) |
 | `version` | Print the version |
@@ -320,7 +320,20 @@ closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 - Refreshing keeps every byte outside the markers and the file's own line endings (LF or CRLF),
   and an index whose blocks are already current is not rewritten.
 - `atm index` rewrites the blocks explicitly; `atm check` reports missing or stale blocks and
-  exits `4`. A stale block is stale even when only the row order differs.
+  exits `4`. A stale block is stale even when only the row order differs. Without a group it
+  refreshes every index, the project root first; with a group it refreshes that group and every
+  index above it, because a task changes its own table and the counts the tables above it list.
+  The output names each file it wrote and the ones already current, so a run that changed nothing
+  says so:
+
+  ```console
+  $ atm index
+  wrote .tasks/index.md
+  current .tasks/phase-1-mvp/index.md
+  ```
+
+  An unknown group exits `3` and a store that does not load exits `4`; nothing is written on
+  either.
 - `atm check` reads the whole store whatever the working directory, prints one finding per line
   as `path: reason` sorted by path, and exits `4` without an `error:` line when there is one.
   The group rules of §5.3 are part of it: a group that is `done` has to satisfy them, and a
@@ -350,7 +363,21 @@ tasks without the body unless `--full` is given, and `move` prints the moved tas
 ```
 
 `rm` prints `{"id": "...", "deleted": true}`; `init` prints `{"dir": "..."}`; `check`
-prints `{"findings": [...], "tasks": n, "groups": n}`. A group prints as its own object, with
+prints `{"findings": [...], "tasks": n, "groups": n}`. `index` prints an array in the order it
+refreshed them, with `group` empty for the project root and `written` false for an index that was
+already current:
+
+```json
+[
+  {
+    "group": "",
+    "path": "/repo/.tasks/index.md",
+    "written": true
+  }
+]
+```
+
+A group prints as its own object, with
 the task counts, and `group new` and `group show` include the body while `group list` prints an
 array without it:
 
@@ -399,8 +426,9 @@ tool that names a `group` accepts a directory or a name, and `""` means the proj
 an omitted `group` falls back to the only group, or the root. `tasks_group_close` is the
 exception: it names the group to close, an empty `group` is refused, and its refusal lists the
 open tasks, the newest exit review and the unchecked criteria. `tasks_index` reports which indexes
-it refreshed and whether it had to write them; `tasks_check` returns the object `atm check
---json` prints. The server instructions tell the agent to read the group index first, mark a
+it refreshed and whether it had to write them; it refreshes the indexes above the named group for
+the same reason the CLI does, and returns the array `atm index --json` prints. `tasks_check`
+returns the object `atm check --json` prints. The server instructions tell the agent to read the group index first, mark a
 task `doing` while working, append findings to the task body, and run `tasks_check` after
 structural changes.
 

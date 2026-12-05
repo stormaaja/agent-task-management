@@ -86,6 +86,20 @@ type FindingJSON struct {
 	Message string `json:"message"`
 }
 
+// IndexJSON is the JSON shape of one index a refresh considered (usage §7): the group, its file
+// and whether the file had to be written.
+type IndexJSON struct {
+	Group   string `json:"group"`
+	Path    string `json:"path"`
+	Written bool   `json:"written"`
+}
+
+// NewIndexJSON renders one refreshed index. The CLI and the MCP server both print it, so the
+// shape cannot drift between them.
+func NewIndexJSON(r IndexRefresh) IndexJSON {
+	return IndexJSON{Group: r.Group.Dir, Path: r.Group.Path, Written: r.Written}
+}
+
 // CheckJSON is the JSON shape of check (usage §7).
 type CheckJSON struct {
 	Findings []FindingJSON `json:"findings"`

@@ -145,6 +145,54 @@ func (s *Store) blocks(dir, body string) ([]block, error) {
 	return out, nil
 }
 
+// IndexRefresh is one index a refresh considered: its group, and whether the file had to be
+// written. A refresh that found the blocks already current reports Written false.
+type IndexRefresh struct {
+	Group   *Group
+	Written bool
+}
+
+// RefreshGroup refreshes the index of the group in dir and of every group above it, the group
+// first and the project root last, because a task changes its own group's table and the task and
+// done counts the tables above it list. A group with no index.md in the store is skipped, since
+// loading already reported it. It stops at the first failure and returns what it did before it.
+func (s *Store) RefreshGroup(dir string) ([]IndexRefresh, error) {
+	out := []IndexRefresh{}
+	for {
+		if g := s.Group(dir); g != nil {
+			written, err := s.RefreshIndex(g)
+			if err != nil {
+				return out, err
+			}
+			out = append(out, IndexRefresh{Group: g, Written: written})
+		}
+		if dir == "" {
+			return out, nil
+		}
+		dir = parentDir(dir)
+	}
+}
+
+// RefreshAll refreshes every index in the store: the project root first, then each group in the
+// order the store sorts them. It reports each one and stops at the first failure.
+func (s *Store) RefreshAll() ([]IndexRefresh, error) {
+	var groups []*Group
+	if s.Root != nil {
+		groups = append(groups, s.Root)
+	}
+	groups = append(groups, s.Groups...)
+
+	out := make([]IndexRefresh, 0, len(groups))
+	for _, g := range groups {
+		written, err := s.RefreshIndex(g)
+		if err != nil {
+			return out, err
+		}
+		out = append(out, IndexRefresh{Group: g, Written: written})
+	}
+	return out, nil
+}
+
 // RefreshIndex rewrites the managed blocks of g's index file and reports whether it wrote.
 // Everything outside the markers is kept byte for byte: frontmatter, prose and any other
 // block. A missing block is appended at the end of the body, under its "## Tasks" or

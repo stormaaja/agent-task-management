@@ -165,7 +165,7 @@ var toolSpecs = []toolSpec{
 	},
 	{
 		name:        "tasks_index",
-		description: "Regenerate the managed tables of one group's index, or of every index when group is omitted.",
+		description: "Regenerate the managed tables of one group's index and of every index above it, or of every index when group is omitted. Reports each path and whether it had to be written.",
 		schema:      object(map[string]any{"group": str("Group directory or name; omitted refreshes every index")}),
 		run:         refreshIndexes,
 	},
@@ -509,30 +509,24 @@ func refreshIndexes(s *Server, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	type result struct {
-		Group   string `json:"group"`
-		Written bool   `json:"written"`
-	}
-	var groups []*store.Group
+
+	var refreshed []store.IndexRefresh
 	if a.Group != nil {
 		g := st.Group(*a.Group)
 		if g == nil {
 			return nil, fmt.Errorf("no group %q", *a.Group)
 		}
-		groups = append(groups, g)
+		// The walk goes up the directory tree, so it needs the directory and not the name.
+		refreshed, err = st.RefreshGroup(g.Dir)
 	} else {
-		if st.Root != nil {
-			groups = append(groups, st.Root)
-		}
-		groups = append(groups, st.Groups...)
+		refreshed, err = st.RefreshAll()
 	}
-	out := make([]result, 0, len(groups))
-	for _, g := range groups {
-		written, err := st.RefreshIndex(g)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, result{Group: g.Dir, Written: written})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.IndexJSON, len(refreshed))
+	for i, r := range refreshed {
+		out[i] = store.NewIndexJSON(r)
 	}
 	return out, nil
 }

@@ -123,6 +123,8 @@ func (c *command) dispatch(name string, args []string) error {
 		return c.rm(args)
 	case "group":
 		return c.group(args)
+	case "index":
+		return c.index(args)
 	case "check":
 		return c.check(args)
 	case "mcp":
@@ -302,6 +304,7 @@ group list                      List groups with task counts
 group show NAME                 Print a group's index
 group review NAME               Review the group against its exit criteria
 group close NAME                Close the group, if its review and criteria allow
+index [GROUP]                   Regenerate the managed blocks; one group and its parents, or all
 check                           Validate the store; exit 4 on findings
 mcp                             Serve MCP on stdin/stdout
 version                         Print the version

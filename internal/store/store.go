@@ -492,21 +492,11 @@ func (s *Store) removeTask(t *Task) {
 }
 
 // refreshIndexes regenerates the managed blocks of the group's index and of every group above
-// it, because a task changes its own group's table and the task and done counts its parent
-// lists. The project root is refreshed last; a missing index is skipped, since the loader
-// already reported it.
+// it; a missing index is skipped. Mutating commands call it so that no counter lags behind the
+// task that changed.
 func (s *Store) refreshIndexes(dir string) error {
-	for {
-		if g := s.Group(dir); g != nil {
-			if _, err := s.RefreshIndex(g); err != nil {
-				return err
-			}
-		}
-		if dir == "" {
-			return nil
-		}
-		dir = parentDir(dir)
-	}
+	_, err := s.RefreshGroup(dir)
+	return err
 }
 
 // takenIDMessage explains a taken id and suggests the group-prefixed id the docs promise.

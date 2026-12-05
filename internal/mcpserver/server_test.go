@@ -2,6 +2,7 @@ package mcpserver_test
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stormaaja/agent-task-management/internal/cli"
 	"github.com/stormaaja/agent-task-management/internal/mcpserver"
 	"github.com/stormaaja/agent-task-management/internal/store"
 )
@@ -273,8 +275,8 @@ func TestToolsList(t *testing.T) {
 	}
 	want := []string{
 		"tasks_list", "tasks_search", "tasks_get", "tasks_add", "tasks_update", "tasks_move",
-		"tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_close", "tasks_index",
-		"tasks_check",
+		"tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_get", "tasks_group_close",
+		"tasks_index", "tasks_check",
 	}
 	got := make([]string, len(result.Tools))
 	for i, tool := range result.Tools {
@@ -484,6 +486,77 @@ func TestTasksGroups(t *testing.T) {
 	}
 }
 
+func TestTasksGroupGet(t *testing.T) {
+	dir := closeableStore(t)
+	c := newClient(t, dir)
+
+	// The tool prints what `atm group show --json` prints, byte for byte apart from the
+	// trailing newline the encoder adds.
+	var stdout, stderr bytes.Buffer
+	code := cli.Run([]string{"group", "show", "phase-one", "--json"},
+		cli.Env{WorkDir: filepath.Dir(dir), EnvDir: dir, Now: func() time.Time { return fixedNow }},
+		&stdout, &stderr)
+	if code != cli.ExitOK {
+		t.Fatalf("group show --json: code = %d, stderr = %q", code, stderr.String())
+	}
+	text, isErr := c.tool("tasks_group_get", map[string]any{"group": "phase-one"})
+	if isErr {
+		t.Fatalf("tasks_group_get failed: %s", text)
+	}
+	if text+"\n" != stdout.String() {
+		t.Errorf("tasks_group_get printed\n%s\nwant what the CLI prints\n%s", text, stdout.String())
+	}
+
+	// A top-level group: the spec fields, the counts and the table inside the body.
+	var group store.GroupJSON
+	c.toolJSON("tasks_group_get", map[string]any{"group": "phase-one"}, &group)
+	if group.Dir != "phase-one" || group.Kind != "phase" || group.Status != "planned" {
+		t.Errorf("group = %+v", group)
+	}
+	if group.Tasks != 2 || group.Done != 2 {
+		t.Errorf("counts = %d/%d, want 2/2", group.Done, group.Tasks)
+	}
+	if group.Body == nil || !strings.Contains(*group.Body, "\n# phase-one\n") ||
+		!strings.Contains(*group.Body, "| phase-one-exit-review |") {
+		t.Errorf("body = %v, want the title and the task table", group.Body)
+	}
+
+	// A nested group by its directory path; a fresh value, so an absent body cannot hide behind
+	// the one decoded above.
+	var nested store.GroupJSON
+	c.toolJSON("tasks_group_get", map[string]any{"group": "phase-one/sprint-1"}, &nested)
+	if nested.Dir != "phase-one/sprint-1" || nested.Tasks != 2 || nested.Body == nil {
+		t.Errorf("nested group = %+v", nested)
+	}
+}
+
+func TestTasksGroupGetRefuses(t *testing.T) {
+	dir := closeableStore(t)
+	c := newClient(t, dir)
+
+	// An unknown name is the error the CLI prints.
+	if msg := c.toolFails("tasks_group_get", map[string]any{"group": "nope"}); msg != `no group "nope"` {
+		t.Errorf("unknown group error = %q", msg)
+	}
+
+	// A directory holding a task but no index.md is not a group; it must not come back as an
+	// empty one.
+	write(t, filepath.Join(dir, "half-built", "stray.md"), `---
+id: stray
+title: Stray task
+status: todo
+priority: 2
+tags: []
+deps: []
+created: 2026-12-05T09:00:00Z
+updated: 2026-12-05T09:00:00Z
+---
+`)
+	if msg := c.toolFails("tasks_group_get", map[string]any{"group": "half-built"}); msg != `no group "half-built"` {
+		t.Errorf("indexless group error = %q", msg)
+	}
+}
+
 func TestTasksGroupAdd(t *testing.T) {
 	dir := fixtureStore(t)
 	c := newClient(t, dir)
@@ -684,6 +757,7 @@ func TestReadToolsDoNotWrite(t *testing.T) {
 		{"tasks_get", map[string]any{"id": "b-todo"}},
 		{"tasks_next", map[string]any{}},
 		{"tasks_groups", map[string]any{}},
+		{"tasks_group_get", map[string]any{"group": "phase-one"}},
 		{"tasks_check", map[string]any{}},
 	} {
 		c.tool(call.name, call.args)

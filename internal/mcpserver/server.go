@@ -197,8 +197,8 @@ const instructions = `The .tasks directory is a file-based task manager: one Mar
 folder per group, each group's index.md holding the group's spec and its generated tables.
 
 Work the same way the repository does:
-1. Read the group index first (tasks_groups, then tasks_get on a task) — the spec and the exit
-   criteria are there, and the tasks are work items under it.
+1. Read the group index first with tasks_group_get — the spec, the exit criteria and the task
+   table are there, and the tasks are work items under it.
 2. Claim one task by setting it to doing with tasks_update before you start, never two at once.
 3. Read a task's body before changing it; append what you learned under its "## Notes" heading
    with tasks_update and keep the body's structure.

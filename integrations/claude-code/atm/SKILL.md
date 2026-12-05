@@ -26,6 +26,7 @@ hand unless the tool is missing and the user asks for it.
 | `tasks_next` | Ready tasks: todo, every dependency done, by priority |
 | `tasks_groups` | Groups under a parent, with their task counts |
 | `tasks_group_add` | Create a group and its index skeleton |
+| `tasks_group_get` | One group's index: spec, exit criteria and task table |
 | `tasks_group_close` | Close a group once its tasks, review and criteria allow it |
 | `tasks_index` | Regenerate the managed index tables |
 | `tasks_check` | Validate the store and report every finding |
@@ -35,8 +36,8 @@ empty update.
 
 ## Workflow
 
-1. **Read the group first.** `tasks_groups` lists them; a group's `index.md` (read it with the
-   read tool) holds the spec, the scope and the *exit criteria* — the contract its tasks serve.
+1. **Read the group first.** `tasks_groups` lists them; `tasks_group_get` returns one group's
+   `index.md` — the spec, the scope and the *exit criteria*, the contract its tasks serve.
 2. **Pick one task.** `tasks_next` is the ready queue; if two look equally good, ask the user.
 3. **Claim it before working.** `tasks_update` with `status: "doing"`. Never hold two tasks.
 4. **Do the work.** Read the task's body first; it holds the context, the acceptance criteria

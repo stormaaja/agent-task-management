@@ -1,12 +1,12 @@
 ---
 id: mcp-group-get
 title: MCP group show — read a group index
-status: todo
+status: doing
 priority: 2
 tags: [mcp]
 deps: [group-commands]
 created: 2026-12-05T08:29:56Z
-updated: 2026-12-05T08:53:07Z
+updated: 2026-12-05T16:24:30Z
 ---
 
 ## Context

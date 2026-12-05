@@ -158,6 +158,12 @@ var toolSpecs = []toolSpec{
 		run: addGroup,
 	},
 	{
+		name:        "tasks_group_get",
+		description: "Print one group's index: its spec, the exit criteria and the task table, all inside the body. Read it before the task body.",
+		schema:      object(map[string]any{"group": str("Group directory or name; empty is the project root")}, "group"),
+		run:         getGroup,
+	},
+	{
 		name:        "tasks_group_close",
 		description: "Close a group, if every task is done or dropped, the newest exit review is done and every exit criterion is checked. A refusal names every reason and writes nothing.",
 		schema:      object(map[string]any{"group": str("Group directory or name")}, "group"),
@@ -529,6 +535,26 @@ func refreshIndexes(s *Server, raw json.RawMessage) (any, error) {
 		out[i] = store.NewIndexJSON(r)
 	}
 	return out, nil
+}
+
+// getGroup prints a group's index the way `atm group show` does: the spec, the criteria and the
+// task table arrive in the body, so an agent reads one object and has everything.
+func getGroup(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		Group string `json:"group"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	g := st.Group(a.Group)
+	if g == nil {
+		return nil, fmt.Errorf("no group %q", a.Group)
+	}
+	return store.NewGroupJSON(st, g, true), nil
 }
 
 // closeGroup closes the group through the store's own rule and its reasons, so that the tool and

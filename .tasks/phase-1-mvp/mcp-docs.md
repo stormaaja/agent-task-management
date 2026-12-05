@@ -1,12 +1,12 @@
 ---
 id: mcp-docs
 title: MCP configuration and pi skill
-status: doing
+status: done
 priority: 3
 tags: [docs, mcp]
 deps: [mcp-server]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-05T06:38:12Z
+updated: 2026-12-05T06:47:11Z
 ---
 
 ## Context
@@ -61,3 +61,5 @@ Manual check, 2026-12-05, this repository:
 The pi skill is not committed into a live skills directory on purpose: the repository carries
 the canonical copy and the docs say where to copy it, so a checkout cannot silently shadow the
 user's own skills.
+
+Landed in 372963b.

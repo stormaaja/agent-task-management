@@ -40,7 +40,7 @@ type Env struct {
 // Run executes one command and returns its exit code. Output goes to stdout; a failure prints
 // "error: ..." to stderr. Run never calls os.Exit.
 func Run(args []string, env Env, stdout, stderr io.Writer) int {
-	err := run(args, env, stdout)
+	err := run(args, env, stdout, stderr)
 	if err == nil {
 		return ExitOK
 	}
@@ -77,10 +77,11 @@ func failf(code int, format string, a ...any) error {
 	return &cmdError{code: code, err: fmt.Errorf(format, a...)}
 }
 
-// command is one invocation: the injected environment, the writer and the global flags.
+// command is one invocation: the injected environment, the writers and the global flags.
 type command struct {
 	env    Env
 	out    io.Writer
+	err    io.Writer
 	global globals
 }
 
@@ -90,7 +91,7 @@ type globals struct {
 	json bool
 }
 
-func run(args []string, env Env, stdout io.Writer) error {
+func run(args []string, env Env, stdout, stderr io.Writer) error {
 	g, rest, err := splitGlobals(args)
 	if err != nil {
 		return err
@@ -98,7 +99,7 @@ func run(args []string, env Env, stdout io.Writer) error {
 	if len(rest) == 0 {
 		return failf(ExitUsage, "no command; run atm help")
 	}
-	c := &command{env: env, out: stdout, global: g}
+	c := &command{env: env, out: stdout, err: stderr, global: g}
 	return c.dispatch(rest[0], rest[1:])
 }
 
@@ -124,6 +125,8 @@ func (c *command) dispatch(name string, args []string) error {
 		return c.group(args)
 	case "check":
 		return c.check(args)
+	case "mcp":
+		return c.mcp(args)
 	case "version":
 		if len(args) > 0 {
 			return failf(ExitUsage, "version takes no arguments")
@@ -298,6 +301,7 @@ group new NAME --kind K [--title T] [--parent G] [--order N]
 group list                      List groups with task counts
 group show NAME                 Print a group's index
 check                           Validate the store; exit 4 on findings
+mcp                             Serve MCP on stdin/stdout
 version                         Print the version
 help [COMMAND]                  Print this text`
 

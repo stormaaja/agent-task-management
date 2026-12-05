@@ -1,0 +1,629 @@
+package mcpserver
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/stormaaja/agent-task-management/internal/store"
+)
+
+// toolSpec is one MCP tool: its advertised schema and the function behind it.
+type toolSpec struct {
+	name        string
+	description string
+	schema      map[string]any
+	run         func(s *Server, args json.RawMessage) (any, error)
+}
+
+// defs returns the tool list advertised by tools/list, in the order the usage reference
+// documents them: the read tools, then the write tools, then the two store tools.
+func defs() []map[string]any {
+	out := make([]map[string]any, len(toolSpecs))
+	for i, tool := range toolSpecs {
+		out[i] = map[string]any{
+			"name":        tool.name,
+			"description": tool.description,
+			"inputSchema": tool.schema,
+		}
+	}
+	return out
+}
+
+// call runs one tool and renders its result as indented JSON, the same shape the CLI prints.
+func (s *Server) call(p callParams) (string, error) {
+	for _, tool := range toolSpecs {
+		if tool.name != p.Name {
+			continue
+		}
+		out, err := tool.run(s, p.Arguments)
+		if err != nil {
+			return "", err
+		}
+		data, err := json.MarshalIndent(out, "", "  ")
+		if err != nil {
+			return "", fmt.Errorf("render result: %w", err)
+		}
+		return string(data), nil
+	}
+	return "", fmt.Errorf("unknown tool %q", p.Name)
+}
+
+// toolSpecs is the whole tool set.
+var toolSpecs = []toolSpec{
+	{
+		name:        "tasks_list",
+		description: "List tasks, by group order then id. Filters are optional and combine.",
+		schema: object(map[string]any{
+			"group":  str("Only tasks in this group (directory or name)"),
+			"status": str("Only tasks with this status: todo, doing, blocked, done or dropped"),
+			"tags":   list("Only tasks carrying every one of these tags"),
+			"limit":  integer("Return at most this many tasks"),
+			"full":   boolean("Include each task's body"),
+		}),
+		run: listTasks,
+	},
+	{
+		name:        "tasks_search",
+		description: "Find tasks by keyword, best match first. Every keyword must appear in the title, a tag or the body.",
+		schema: object(map[string]any{
+			"query":  str("Keywords, space separated"),
+			"group":  str("Only tasks in this group (directory or name)"),
+			"status": str("Only tasks with this status"),
+			"limit":  integer("Return at most this many tasks"),
+		}, "query"),
+		run: searchTasks,
+	},
+	{
+		name:        "tasks_get",
+		description: "Print one task, including its body. Read it before you change it.",
+		schema:      object(map[string]any{"id": str("Task id")}, "id"),
+		run:         getTask,
+	},
+	{
+		name:        "tasks_add",
+		description: "Create a task. The id is the slug of the title unless you pass one.",
+		schema: object(map[string]any{
+			"title":    str("One-line title"),
+			"id":       str("Id; defaults to the slug of the title"),
+			"group":    str("Group directory or name; defaults to the only group, or the project root"),
+			"body":     str("Markdown body, starting with a ## heading"),
+			"priority": integer("1 high, 2 normal (default), 3 low"),
+			"tags":     list("Tags, lowercased and sorted on write"),
+			"deps":     list("Task ids that must be done before this one is ready"),
+		}, "title"),
+		run: addTask,
+	},
+	{
+		name:        "tasks_update",
+		description: "Change only the fields you name. Use add_tags/remove_tags and add_deps/remove_deps to keep the rest.",
+		schema: object(map[string]any{
+			"id":          str("Task id"),
+			"title":       str("New title"),
+			"status":      str("todo, doing, blocked, done or dropped"),
+			"priority":    integer("1 high, 2 normal, 3 low"),
+			"tags":        list("Replace the whole tag list"),
+			"add_tags":    list("Tags to add"),
+			"remove_tags": list("Tags to remove"),
+			"add_deps":    list("Dependency ids to add"),
+			"remove_deps": list("Dependency ids to remove"),
+			"body":        str("Replacement body; append notes by sending the body you read plus them"),
+		}, "id"),
+		run: updateTask,
+	},
+	{
+		name:        "tasks_move",
+		description: "Move a task to another group, keeping its id and body. An empty group moves it to the project root.",
+		schema: object(map[string]any{
+			"id":    str("Task id"),
+			"group": str("Destination group directory or name; empty for the project root"),
+		}, "id", "group"),
+		run: moveTask,
+	},
+	{
+		name:        "tasks_next",
+		description: "Ready tasks: todo, every dependency done. By priority, then group order, then id.",
+		schema: object(map[string]any{
+			"limit": integer("Return at most this many tasks"),
+			"group": str("Only tasks in this group (directory or name)"),
+		}),
+		run: nextTasks,
+	},
+	{
+		name:        "tasks_groups",
+		description: "List the groups directly under parent (the project root when omitted), with their task counts.",
+		schema:      object(map[string]any{"parent": str("Parent group directory or name; omitted lists the top level")}),
+		run:         listGroups,
+	},
+	{
+		name:        "tasks_group_add",
+		description: "Create a group and its index skeleton, then refresh its parent's table.",
+		schema: object(map[string]any{
+			"name":   str("Directory name; a slug"),
+			"kind":   str("Group kind: phase, sprint, epic, area or your own slug"),
+			"title":  str("H1 title; defaults to the name"),
+			"parent": str("Parent group directory or name; omitted creates it at the top level"),
+			"order":  integer("Sort key, default 0"),
+		}, "name", "kind"),
+		run: addGroup,
+	},
+	{
+		name:        "tasks_index",
+		description: "Regenerate the managed tables of one group's index, or of every index when group is omitted.",
+		schema:      object(map[string]any{"group": str("Group directory or name; omitted refreshes every index")}),
+		run:         refreshIndexes,
+	},
+	{
+		name:        "tasks_check",
+		description: "Validate the whole store and report every finding: layout, ids, dependencies, cycles, stale tables, group states.",
+		schema:      object(nil),
+		run:         checkStore,
+	},
+}
+
+// listArgs is the tasks_list payload.
+type listArgs struct {
+	Group  *string  `json:"group"`
+	Status string   `json:"status"`
+	Tags   []string `json:"tags"`
+	Limit  int      `json:"limit"`
+	Full   bool     `json:"full"`
+}
+
+func listTasks(s *Server, raw json.RawMessage) (any, error) {
+	var a listArgs
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	q, err := groupFilter(st, a.Group)
+	if err != nil {
+		return nil, err
+	}
+	if a.Status != "" {
+		status, err := parseStatus(a.Status)
+		if err != nil {
+			return nil, err
+		}
+		q.Statuses = []store.Status{status}
+	}
+	q.Tags = a.Tags
+	tasks := limit(st.Query(q), a.Limit)
+	return taskListJSON(tasks, a.Full), nil
+}
+
+// searchArgs is the tasks_search payload.
+type searchArgs struct {
+	Query  string  `json:"query"`
+	Group  *string `json:"group"`
+	Status string  `json:"status"`
+	Limit  int     `json:"limit"`
+}
+
+func searchTasks(s *Server, raw json.RawMessage) (any, error) {
+	var a searchArgs
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	keywords := strings.Fields(a.Query)
+	if len(keywords) == 0 {
+		return nil, fmt.Errorf("query is empty")
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	q, err := groupFilter(st, a.Group)
+	if err != nil {
+		return nil, err
+	}
+	if a.Status != "" {
+		status, err := parseStatus(a.Status)
+		if err != nil {
+			return nil, err
+		}
+		q.Statuses = []store.Status{status}
+	}
+	return taskListJSON(limit(st.Search(q, keywords), a.Limit), false), nil
+}
+
+func getTask(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		ID string `json:"id"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	if a.ID == "" {
+		return nil, fmt.Errorf("id is empty")
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	task := st.Task(a.ID)
+	if task == nil {
+		return nil, fmt.Errorf("no task with id %q", a.ID)
+	}
+	return store.NewTaskJSON(task, true), nil
+}
+
+// addArgs is the tasks_add payload.
+type addArgs struct {
+	Title    string   `json:"title"`
+	ID       string   `json:"id"`
+	Group    *string  `json:"group"`
+	Body     string   `json:"body"`
+	Priority int      `json:"priority"`
+	Tags     []string `json:"tags"`
+	Deps     []string `json:"deps"`
+}
+
+func addTask(s *Server, raw json.RawMessage) (any, error) {
+	var a addArgs
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(a.Title) == "" {
+		return nil, fmt.Errorf("title is empty")
+	}
+	id := a.ID
+	if id == "" {
+		id = store.Slug(a.Title)
+		if id == "" {
+			return nil, fmt.Errorf("cannot derive an id from %q; pass id", a.Title)
+		}
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	dir, err := targetGroup(st, a.Group)
+	if err != nil {
+		return nil, err
+	}
+	priority := a.Priority
+	if priority == 0 {
+		priority = store.PriorityNormal
+	}
+	now := s.now()
+	task := &store.Task{
+		ID:       id,
+		Title:    a.Title,
+		Status:   store.StatusTodo,
+		Priority: priority,
+		Tags:     a.Tags,
+		Deps:     a.Deps,
+		Created:  now,
+		Updated:  now,
+		Body:     store.NormalizeBody(a.Body),
+		Group:    dir,
+	}
+	if err := st.AddTask(task); err != nil {
+		return nil, err
+	}
+	return store.NewTaskJSON(task, true), nil
+}
+
+// updateArgs is the tasks_update payload. Every field is a pointer so that "not sent" and "set
+// to the zero value" stay different things.
+type updateArgs struct {
+	ID         string    `json:"id"`
+	Title      *string   `json:"title"`
+	Status     *string   `json:"status"`
+	Priority   *int      `json:"priority"`
+	Tags       *[]string `json:"tags"`
+	AddTags    []string  `json:"add_tags"`
+	RemoveTags []string  `json:"remove_tags"`
+	AddDeps    []string  `json:"add_deps"`
+	RemoveDeps []string  `json:"remove_deps"`
+	Body       *string   `json:"body"`
+}
+
+func updateTask(s *Server, raw json.RawMessage) (any, error) {
+	var a updateArgs
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	if a.ID == "" {
+		return nil, fmt.Errorf("id is empty")
+	}
+	if a.Title == nil && a.Status == nil && a.Priority == nil && a.Tags == nil && a.Body == nil &&
+		len(a.AddTags) == 0 && len(a.RemoveTags) == 0 && len(a.AddDeps) == 0 && len(a.RemoveDeps) == 0 {
+		return nil, fmt.Errorf("nothing to change; name at least one field")
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	task := st.Task(a.ID)
+	if task == nil {
+		return nil, fmt.Errorf("no task with id %q", a.ID)
+	}
+	if a.Title != nil {
+		if strings.TrimSpace(*a.Title) == "" {
+			return nil, fmt.Errorf("title cannot be empty")
+		}
+		task.Title = *a.Title
+	}
+	if a.Status != nil {
+		status, err := parseStatus(*a.Status)
+		if err != nil {
+			return nil, err
+		}
+		task.Status = status
+	}
+	if a.Priority != nil {
+		if !store.CheckPriority(*a.Priority) {
+			return nil, fmt.Errorf("priority must be 1, 2 or 3, got %d", *a.Priority)
+		}
+		task.Priority = *a.Priority
+	}
+	if a.Tags != nil {
+		task.Tags = store.NormalizeTags(*a.Tags)
+	}
+	task.Tags = store.AddAndRemove(task.Tags, a.AddTags, a.RemoveTags)
+	task.Deps = store.AddAndRemove(task.Deps, a.AddDeps, a.RemoveDeps)
+	if a.Body != nil {
+		task.Body = store.NormalizeBody(*a.Body)
+	}
+	task.Updated = s.now()
+	if err := st.SaveTask(task); err != nil {
+		return nil, err
+	}
+	return store.NewTaskJSON(task, true), nil
+}
+
+func moveTask(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		ID    string  `json:"id"`
+		Group *string `json:"group"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	if a.ID == "" {
+		return nil, fmt.Errorf("id is empty")
+	}
+	if a.Group == nil {
+		return nil, fmt.Errorf("group is required; send \"\" for the project root")
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	task := st.Task(a.ID)
+	if task == nil {
+		return nil, fmt.Errorf("no task with id %q", a.ID)
+	}
+	dest, err := targetGroup(st, a.Group)
+	if err != nil {
+		return nil, err
+	}
+	if err := st.MoveTask(task, dest); err != nil {
+		return nil, err
+	}
+	return store.NewTaskJSON(task, false), nil
+}
+
+func nextTasks(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		Limit int     `json:"limit"`
+		Group *string `json:"group"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	q, err := groupFilter(st, a.Group)
+	if err != nil {
+		return nil, err
+	}
+	tasks := st.Next(q, a.Limit)
+	return taskListJSON(tasks, false), nil
+}
+
+func listGroups(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		Parent *string `json:"parent"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	parent := ""
+	if a.Parent != nil {
+		g := st.Group(*a.Parent)
+		if g == nil {
+			return nil, fmt.Errorf("no group %q", *a.Parent)
+		}
+		parent = g.Dir
+	}
+	groups := st.Children(parent)
+	out := make([]store.GroupJSON, len(groups))
+	for i, g := range groups {
+		out[i] = store.NewGroupJSON(st, g, false)
+	}
+	return out, nil
+}
+
+func addGroup(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		Name   string  `json:"name"`
+		Kind   string  `json:"kind"`
+		Title  string  `json:"title"`
+		Parent *string `json:"parent"`
+		Order  int     `json:"order"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	parent := ""
+	if a.Parent != nil {
+		parent = *a.Parent
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	g, err := st.CreateGroup(a.Name, a.Kind, a.Title, parent, a.Order, s.now())
+	if err != nil {
+		return nil, err
+	}
+	return store.NewGroupJSON(st, g, true), nil
+}
+
+func refreshIndexes(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		Group *string `json:"group"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	type result struct {
+		Group   string `json:"group"`
+		Written bool   `json:"written"`
+	}
+	var groups []*store.Group
+	if a.Group != nil {
+		g := st.Group(*a.Group)
+		if g == nil {
+			return nil, fmt.Errorf("no group %q", *a.Group)
+		}
+		groups = append(groups, g)
+	} else {
+		if st.Root != nil {
+			groups = append(groups, st.Root)
+		}
+		groups = append(groups, st.Groups...)
+	}
+	out := make([]result, 0, len(groups))
+	for _, g := range groups {
+		written, err := st.RefreshIndex(g)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, result{Group: g.Dir, Written: written})
+	}
+	return out, nil
+}
+
+func checkStore(s *Server, raw json.RawMessage) (any, error) {
+	st, err := store.Load(s.Dir)
+	if err != nil {
+		return nil, err
+	}
+	return store.NewCheckJSON(st, st.Check()), nil
+}
+
+// decodeArgs unmarshals a tool's arguments. An absent argument object leaves the zero value.
+func decodeArgs(raw json.RawMessage, v any) error {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	if err := json.Unmarshal(raw, v); err != nil {
+		return fmt.Errorf("arguments: %w", err)
+	}
+	return nil
+}
+
+// groupFilter turns an optional group name into a query filter.
+func groupFilter(st *store.Store, name *string) (store.Query, error) {
+	var q store.Query
+	if name == nil {
+		return q, nil
+	}
+	g := st.Group(*name)
+	if g == nil {
+		return q, fmt.Errorf("no group %q", *name)
+	}
+	q.Group, q.ByGroup = g.Dir, true
+	return q, nil
+}
+
+// targetGroup resolves a destination group the way the CLI does: no group means the only group,
+// or the project root when there is more than one.
+func targetGroup(st *store.Store, name *string) (string, error) {
+	if name == nil || *name == "" {
+		if name == nil && len(st.Groups) == 1 {
+			return st.Groups[0].Dir, nil
+		}
+		if st.Root == nil {
+			return "", fmt.Errorf("%s: no index.md to hold a root task; pass group", st.Dir)
+		}
+		return "", nil
+	}
+	g := st.Group(*name)
+	if g == nil {
+		return "", fmt.Errorf("no group %q", *name)
+	}
+	return g.Dir, nil
+}
+
+// parseStatus validates a status argument.
+func parseStatus(v string) (store.Status, error) {
+	status := store.Status(v)
+	if !status.Valid() {
+		return "", fmt.Errorf("unknown status %q", v)
+	}
+	return status, nil
+}
+
+// limit truncates tasks to n when n is positive.
+func limit(tasks []*store.Task, n int) []*store.Task {
+	if n > 0 && len(tasks) > n {
+		return tasks[:n]
+	}
+	return tasks
+}
+
+// taskListJSON renders a list of tasks; empty lists are [] and not null.
+func taskListJSON(tasks []*store.Task, full bool) []store.TaskJSON {
+	out := make([]store.TaskJSON, len(tasks))
+	for i, t := range tasks {
+		out[i] = store.NewTaskJSON(t, full)
+	}
+	return out
+}
+
+// object builds a JSON schema object from its properties.
+func object(properties map[string]any, required ...string) map[string]any {
+	if properties == nil {
+		properties = map[string]any{}
+	}
+	out := map[string]any{"type": "object", "properties": properties}
+	if len(required) > 0 {
+		out["required"] = required
+	}
+	return out
+}
+
+// str, integer, boolean and list are the schema fragments the tools share.
+func str(description string) map[string]any {
+	return map[string]any{"type": "string", "description": description}
+}
+
+func integer(description string) map[string]any {
+	return map[string]any{"type": "integer", "description": description}
+}
+
+func boolean(description string) map[string]any {
+	return map[string]any{"type": "boolean", "description": description}
+}
+
+func list(description string) map[string]any {
+	return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": description}
+}

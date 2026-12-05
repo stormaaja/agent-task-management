@@ -377,7 +377,7 @@ repository or pass `--dir`. Logs go to stderr.
 | `tasks_list` | `group?`, `status?`, `tags?`, `limit?`, `full?` |
 | `tasks_search` | `query`, `group?`, `status?`, `limit?` |
 | `tasks_get` | `id` |
-| `tasks_add` | `title`, `group?`, `body?`, `priority?`, `tags?`, `deps?` |
+| `tasks_add` | `title`, `id?`, `group?`, `body?`, `priority?`, `tags?`, `deps?` |
 | `tasks_update` | `id`, `title?`, `status?`, `priority?`, `tags?`, `add_tags?`, `remove_tags?`, `add_deps?`, `remove_deps?`, `body?` |
 | `tasks_move` | `id`, `group` |
 | `tasks_next` | `limit?`, `group?` |
@@ -387,9 +387,14 @@ repository or pass `--dir`. Logs go to stderr.
 | `tasks_check` | — |
 
 Results use the same JSON shape as `--json`. Problems such as an unknown id, a taken id or an
-update without fields come back as tool errors the agent can read and correct. The server
-instructions tell the agent to read the group index first, mark a task `doing` while working,
-append findings to the task body, and run `tasks_check` after structural changes.
+update without fields come back as a tool error the agent can read and correct (the result
+carries `isError` and the reason as text); only a malformed request is a JSON-RPC error. A write
+tool that names a `group` accepts a directory or a name, and `""` means the project root, while
+an omitted `group` falls back to the only group, or the root. `tasks_index` reports which indexes
+it refreshed and whether it had to write them; `tasks_check` returns the object `atm check
+--json` prints. The server instructions tell the agent to read the group index first, mark a
+task `doing` while working, append findings to the task body, and run `tasks_check` after
+structural changes.
 
 ### 8.1 pi
 

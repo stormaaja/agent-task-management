@@ -1,0 +1,616 @@
+package mcpserver_test
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stormaaja/agent-task-management/internal/mcpserver"
+	"github.com/stormaaja/agent-task-management/internal/store"
+)
+
+// fixedNow is the clock every test injects.
+var fixedNow = time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+
+// client is an in-process MCP client: pipes on both sides, the server on a goroutine, one
+// request line in and one response line out per call.
+type client struct {
+	t    *testing.T
+	in   *io.PipeWriter
+	out  *bufio.Reader
+	done chan error
+}
+
+func newClient(t *testing.T, dir string) *client {
+	t.Helper()
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	srv := &mcpserver.Server{Dir: dir, Version: "test", In: inR, Out: outW, Log: io.Discard, Now: func() time.Time { return fixedNow }}
+	done := make(chan error, 1)
+	go func() {
+		err := srv.Serve()
+		outW.Close()
+		done <- err
+	}()
+	t.Cleanup(func() {
+		inW.Close()
+		outR.Close()
+		if err := <-done; err != nil && !errors.Is(err, io.ErrClosedPipe) {
+			t.Errorf("Serve: %v", err)
+		}
+	})
+	return &client{t: t, in: inW, out: bufio.NewReader(outR), done: done}
+}
+
+// send writes one JSON-RPC message.
+func (c *client) send(v any) {
+	c.t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if _, err := c.in.Write(append(data, '\n')); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+// read returns the next response, decoded.
+func (c *client) read() map[string]json.RawMessage {
+	c.t.Helper()
+	line, err := c.out.ReadString('\n')
+	if err != nil {
+		c.t.Fatalf("read response: %v", err)
+	}
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(line), &out); err != nil {
+		c.t.Fatalf("response %q: %v", line, err)
+	}
+	return out
+}
+
+// call sends a request with an id and returns the response.
+func (c *client) call(method string, params any) map[string]json.RawMessage {
+	c.t.Helper()
+	c.send(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+	return c.read()
+}
+
+// tool calls a tool and returns its text and isError flag.
+func (c *client) tool(name string, args any) (string, bool) {
+	c.t.Helper()
+	resp := c.call("tools/call", map[string]any{"name": name, "arguments": args})
+	if raw, ok := resp["error"]; ok {
+		c.t.Fatalf("%s: protocol error %s", name, raw)
+	}
+	var result struct {
+		Content []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"content"`
+		IsError bool `json:"isError"`
+	}
+	if err := json.Unmarshal(resp["result"], &result); err != nil {
+		c.t.Fatalf("%s: result %s: %v", name, resp["result"], err)
+	}
+	if len(result.Content) != 1 || result.Content[0].Type != "text" {
+		c.t.Fatalf("%s: content = %s, want one text item", name, resp["result"])
+	}
+	return result.Content[0].Text, result.IsError
+}
+
+// toolJSON calls a tool, requires success and decodes its text into v.
+func (c *client) toolJSON(name string, args, v any) {
+	c.t.Helper()
+	text, isErr := c.tool(name, args)
+	if isErr {
+		c.t.Fatalf("%s failed: %s", name, text)
+	}
+	if err := json.Unmarshal([]byte(text), v); err != nil {
+		c.t.Fatalf("%s printed %q: %v", name, text, err)
+	}
+}
+
+// toolFails calls a tool, requires an error and returns its message.
+func (c *client) toolFails(name string, args any) string {
+	c.t.Helper()
+	text, isErr := c.tool(name, args)
+	if !isErr {
+		c.t.Fatalf("%s succeeded, want an error: %s", name, text)
+	}
+	return text
+}
+
+// fixtureStore builds a store through the public API: a project, one group, a done task and a
+// todo task that does not depend on anything.
+func fixtureStore(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), ".tasks")
+	if err := store.Init(dir, "Project", fixedNow); err != nil {
+		t.Fatal(err)
+	}
+	s := load(t, dir)
+	if _, err := s.CreateGroup("phase-one", "phase", "", "", 1, fixedNow); err != nil {
+		t.Fatal(err)
+	}
+	s = load(t, dir)
+	for _, task := range []*store.Task{
+		{ID: "a-done", Title: "Done task", Status: store.StatusDone, Priority: 2, Tags: []string{"store"}, Group: "phase-one"},
+		{ID: "b-todo", Title: "Todo task", Status: store.StatusTodo, Priority: 2, Tags: []string{"cli"}, Group: "phase-one", Body: "## Context\n\nSits here.\n"},
+	} {
+		task.Created, task.Updated = fixedNow, fixedNow
+		if err := s.AddTask(task); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// load reads the store or fails the test.
+func load(t *testing.T, dir string) *store.Store {
+	t.Helper()
+	s, err := store.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestInitialize(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	resp := c.call("initialize", map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "test"}})
+	var result struct {
+		ProtocolVersion string `json:"protocolVersion"`
+		Capabilities    struct {
+			Tools map[string]any `json:"tools"`
+		} `json:"capabilities"`
+		ServerInfo struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		} `json:"serverInfo"`
+		Instructions string `json:"instructions"`
+	}
+	if err := json.Unmarshal(resp["result"], &result); err != nil {
+		t.Fatalf("result %s: %v", resp["result"], err)
+	}
+	if result.ProtocolVersion != mcpserver.ProtocolVersion {
+		t.Errorf("protocolVersion = %q", result.ProtocolVersion)
+	}
+	if result.ServerInfo.Name != "atm" || result.ServerInfo.Version != "test" {
+		t.Errorf("serverInfo = %+v", result.ServerInfo)
+	}
+	if result.Capabilities.Tools == nil {
+		t.Error("capabilities.tools is missing")
+	}
+	for _, want := range []string{"group index", "doing", "Notes", "tasks_check"} {
+		if !strings.Contains(result.Instructions, want) {
+			t.Errorf("instructions do not mention %q:\n%s", want, result.Instructions)
+		}
+	}
+}
+
+func TestNotificationGetsNoResponse(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	c.send(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
+	resp := c.call("ping", nil)
+	if _, ok := resp["result"]; !ok {
+		t.Errorf("ping after a notification = %v, want the ping result", resp)
+	}
+}
+
+func TestToolsList(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	resp := c.call("tools/list", nil)
+	var result struct {
+		Tools []struct {
+			Name        string `json:"name"`
+			Description string `json:"description"`
+			InputSchema struct {
+				Type       string         `json:"type"`
+				Properties map[string]any `json:"properties"`
+			} `json:"inputSchema"`
+		} `json:"tools"`
+	}
+	if err := json.Unmarshal(resp["result"], &result); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"tasks_list", "tasks_search", "tasks_get", "tasks_add", "tasks_update", "tasks_move",
+		"tasks_next", "tasks_groups", "tasks_group_add", "tasks_index", "tasks_check",
+	}
+	got := make([]string, len(result.Tools))
+	for i, tool := range result.Tools {
+		got[i] = tool.Name
+		if tool.Description == "" {
+			t.Errorf("%s has no description", tool.Name)
+		}
+		if tool.InputSchema.Type != "object" {
+			t.Errorf("%s schema type = %q", tool.Name, tool.InputSchema.Type)
+		}
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("tools = %v, want %v", got, want)
+	}
+}
+
+func TestTasksList(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	var tasks []store.TaskJSON
+	c.toolJSON("tasks_list", map[string]any{}, &tasks)
+	if len(tasks) != 2 || tasks[0].ID != "a-done" || tasks[1].ID != "b-todo" {
+		t.Fatalf("tasks = %+v, want both tasks", tasks)
+	}
+	if tasks[0].Body != nil {
+		t.Error("list carries the body without full")
+	}
+
+	c.toolJSON("tasks_list", map[string]any{"status": "todo"}, &tasks)
+	if len(tasks) != 1 || tasks[0].ID != "b-todo" {
+		t.Errorf("status filter = %+v", tasks)
+	}
+	c.toolJSON("tasks_list", map[string]any{"tags": []string{"store"}}, &tasks)
+	if len(tasks) != 1 || tasks[0].ID != "a-done" {
+		t.Errorf("tag filter = %+v", tasks)
+	}
+	c.toolJSON("tasks_list", map[string]any{"group": "phase-one", "full": true}, &tasks)
+	if len(tasks) != 2 || tasks[1].Body == nil || *tasks[1].Body == "" {
+		t.Errorf("group+full = %+v", tasks)
+	}
+	c.toolJSON("tasks_list", map[string]any{"limit": 1}, &tasks)
+	if len(tasks) != 1 {
+		t.Errorf("limit = %+v", tasks)
+	}
+}
+
+func TestTasksSearch(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	var tasks []store.TaskJSON
+	c.toolJSON("tasks_search", map[string]any{"query": "todo"}, &tasks)
+	if len(tasks) != 1 || tasks[0].ID != "b-todo" {
+		t.Errorf("search = %+v", tasks)
+	}
+	if msg := c.toolFails("tasks_search", map[string]any{"query": ""}); !strings.Contains(msg, "query is empty") {
+		t.Errorf("empty query error = %q", msg)
+	}
+}
+
+func TestTasksGet(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	var task store.TaskJSON
+	c.toolJSON("tasks_get", map[string]any{"id": "b-todo"}, &task)
+	if task.ID != "b-todo" || task.Body == nil || !strings.Contains(*task.Body, "Sits here") {
+		t.Errorf("get = %+v", task)
+	}
+	if msg := c.toolFails("tasks_get", map[string]any{"id": "nope"}); !strings.Contains(msg, `no task with id "nope"`) {
+		t.Errorf("unknown id error = %q", msg)
+	}
+}
+
+func TestTasksAdd(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+	var task store.TaskJSON
+	c.toolJSON("tasks_add", map[string]any{
+		"title": "A new task", "body": "## Context\n\nNew.", "tags": []string{"MCP"}, "priority": 1,
+	}, &task)
+	if task.ID != "a-new-task" || task.Title != "A new task" || task.Group != "phase-one" ||
+		task.Priority != 1 || task.Status != "todo" || task.Path == "" {
+		t.Errorf("added task = %+v", task)
+	}
+	if _, err := os.Stat(task.Path); err != nil {
+		t.Errorf("file was not written: %v", err)
+	}
+	c.toolJSON("tasks_get", map[string]any{"id": "a-new-task"}, &task)
+	if task.Tags[0] != "mcp" {
+		t.Errorf("tags = %v, want them normalized", task.Tags)
+	}
+
+	// The only group is the default; an explicit empty group means the project root.
+	c.toolJSON("tasks_add", map[string]any{"title": "Root task", "group": ""}, &task)
+	if task.Group != "" {
+		t.Errorf("group = %q, want the root", task.Group)
+	}
+
+	msg := c.toolFails("tasks_add", map[string]any{"title": "Todo task", "id": "b-todo"})
+	if !strings.Contains(msg, "is taken") {
+		t.Errorf("taken id error = %q", msg)
+	}
+	if msg := c.toolFails("tasks_add", map[string]any{"title": ""}); !strings.Contains(msg, "title is empty") {
+		t.Errorf("empty title error = %q", msg)
+	}
+}
+
+func TestTasksUpdate(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	var task store.TaskJSON
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "status": "doing"}, &task)
+	if task.Status != "doing" {
+		t.Errorf("status = %q, want doing", task.Status)
+	}
+	// The write reached the file, not only the answer.
+	if got := load(t, dir).Task("b-todo"); got == nil || got.Status != store.StatusDoing {
+		t.Errorf("stored task = %+v", got)
+	}
+
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "add_tags": []string{"MCP"}, "priority": 3}, &task)
+	if len(task.Tags) != 2 || task.Priority != 3 {
+		t.Errorf("tags/priority = %v/%d", task.Tags, task.Priority)
+	}
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "remove_tags": []string{"cli"}}, &task)
+	if len(task.Tags) != 1 || task.Tags[0] != "mcp" {
+		t.Errorf("tags = %v, want [mcp]", task.Tags)
+	}
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "body": "## Notes\n\nLearned.\n"}, &task)
+	if task.Body == nil || !strings.Contains(*task.Body, "Learned") {
+		t.Errorf("body = %v", task.Body)
+	}
+
+	for name, args := range map[string]map[string]any{
+		"nothing to change": {"id": "b-todo"},
+		"bad status":        {"id": "b-todo", "status": "nope"},
+		"bad priority":      {"id": "b-todo", "priority": 9},
+		"empty title":       {"id": "b-todo", "title": "  "},
+		"unknown id":        {"id": "nope", "status": "done"},
+	} {
+		if msg := c.toolFails("tasks_update", args); msg == "" {
+			t.Errorf("%s: empty error", name)
+		}
+	}
+}
+
+func TestTasksUpdateDependencies(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	var task store.TaskJSON
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "add_deps": []string{"a-done"}}, &task)
+	if len(task.Deps) != 1 || task.Deps[0] != "a-done" {
+		t.Errorf("deps = %v", task.Deps)
+	}
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "remove_deps": []string{"a-done"}}, &task)
+	if len(task.Deps) != 0 {
+		t.Errorf("deps = %v, want none", task.Deps)
+	}
+	if msg := c.toolFails("tasks_update", map[string]any{"id": "b-todo", "add_deps": []string{"ghost"}}); !strings.Contains(msg, "ghost") {
+		t.Errorf("missing dependency error = %q", msg)
+	}
+}
+
+func TestTasksMove(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+	s := load(t, dir)
+	if _, err := s.CreateGroup("phase-two", "phase", "", "", 2, fixedNow); err != nil {
+		t.Fatal(err)
+	}
+
+	var task store.TaskJSON
+	c.toolJSON("tasks_move", map[string]any{"id": "b-todo", "group": "phase-two"}, &task)
+	if task.Group != "phase-two" {
+		t.Errorf("group = %q", task.Group)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "phase-two", "b-todo.md")); err != nil {
+		t.Errorf("file was not moved: %v", err)
+	}
+	c.toolJSON("tasks_move", map[string]any{"id": "b-todo", "group": ""}, &task)
+	if task.Group != "" {
+		t.Errorf("group = %q, want the root", task.Group)
+	}
+	if msg := c.toolFails("tasks_move", map[string]any{"id": "b-todo"}); !strings.Contains(msg, "group is required") {
+		t.Errorf("missing group error = %q", msg)
+	}
+}
+
+func TestTasksNext(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	var tasks []store.TaskJSON
+	c.toolJSON("tasks_next", map[string]any{}, &tasks)
+	if len(tasks) != 1 || tasks[0].ID != "b-todo" {
+		t.Errorf("next = %+v, want only the ready task", tasks)
+	}
+}
+
+func TestTasksGroups(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	var groups []store.GroupJSON
+	c.toolJSON("tasks_groups", map[string]any{}, &groups)
+	if len(groups) != 1 || groups[0].Name != "phase-one" || groups[0].Tasks != 2 || groups[0].Done != 1 {
+		t.Errorf("groups = %+v", groups)
+	}
+	c.toolJSON("tasks_groups", map[string]any{"parent": "phase-one"}, &groups)
+	if len(groups) != 0 {
+		t.Errorf("children = %+v, want none", groups)
+	}
+	if msg := c.toolFails("tasks_groups", map[string]any{"parent": "nope"}); !strings.Contains(msg, "no group") {
+		t.Errorf("unknown parent error = %q", msg)
+	}
+}
+
+func TestTasksGroupAdd(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+	var group store.GroupJSON
+	c.toolJSON("tasks_group_add", map[string]any{"name": "sprint-1", "kind": "sprint", "parent": "phase-one", "title": "Sprint one"}, &group)
+	if group.Dir != "phase-one/sprint-1" || group.Title != "Sprint one" || group.Status != "planned" {
+		t.Errorf("group = %+v", group)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "phase-one", "sprint-1", "index.md")); err != nil {
+		t.Errorf("index was not written: %v", err)
+	}
+	if msg := c.toolFails("tasks_group_add", map[string]any{"name": "phase-one", "kind": "phase"}); !strings.Contains(msg, "already there") {
+		t.Errorf("taken name error = %q", msg)
+	}
+	if msg := c.toolFails("tasks_group_add", map[string]any{"name": "x", "kind": "phase", "parent": "nope"}); !strings.Contains(msg, "no group") {
+		t.Errorf("unknown parent error = %q", msg)
+	}
+}
+
+func TestTasksIndex(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	var result []struct {
+		Group   string `json:"group"`
+		Written bool   `json:"written"`
+	}
+	c.toolJSON("tasks_index", map[string]any{}, &result)
+	if len(result) != 2 { // the root and phase-one
+		t.Fatalf("indexes = %+v, want the root and the group", result)
+	}
+	for _, r := range result {
+		if r.Written {
+			t.Errorf("%s was rewritten although it was current", r.Group)
+		}
+	}
+
+	// A hand edit inside the block is what atm index exists for.
+	path := filepath.Join(dir, "phase-one", "index.md")
+	src, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, path, strings.Replace(string(src), "| b-todo | Todo task | todo |", "| b-todo | Todo task | done |", 1))
+	c.toolJSON("tasks_index", map[string]any{"group": "phase-one"}, &result)
+	if len(result) != 1 || !result[0].Written {
+		t.Errorf("index = %+v, want a rewrite", result)
+	}
+	var findings store.CheckJSON
+	c.toolJSON("tasks_check", map[string]any{}, &findings)
+	for _, f := range findings.Findings {
+		if strings.Contains(f.Message, "stale") {
+			t.Errorf("still stale after tasks_index: %v", f)
+		}
+	}
+}
+
+func TestTasksCheck(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	var result store.CheckJSON
+	c.toolJSON("tasks_check", map[string]any{}, &result)
+	if len(result.Findings) != 0 || result.Tasks != 2 || result.Groups != 1 {
+		t.Errorf("check = %+v, want a clean store with 2 tasks and 1 group", result)
+	}
+
+	// A task file whose dependency does not exist is a finding, with its path.
+	write(t, filepath.Join(dir, "phase-one", "c-bad.md"), `---
+id: c-bad
+title: Bad task
+status: todo
+priority: 2
+tags: []
+deps: [ghost]
+created: 2026-12-05T09:00:00Z
+updated: 2026-12-05T09:00:00Z
+---
+`)
+	refreshAll(t, dir) // the new row would have come from a mutating command
+	c.toolJSON("tasks_check", map[string]any{}, &result)
+	if len(result.Findings) != 1 || !strings.Contains(result.Findings[0].Message, `dependency "ghost" does not exist`) {
+		t.Errorf("findings = %+v", result.Findings)
+	}
+}
+
+func TestReadToolsDoNotWrite(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+	before := snapshot(t, dir)
+
+	for _, call := range []struct {
+		name string
+		args map[string]any
+	}{
+		{"tasks_list", map[string]any{}},
+		{"tasks_search", map[string]any{"query": "task"}},
+		{"tasks_get", map[string]any{"id": "b-todo"}},
+		{"tasks_next", map[string]any{}},
+		{"tasks_groups", map[string]any{}},
+		{"tasks_check", map[string]any{}},
+	} {
+		c.tool(call.name, call.args)
+	}
+	if after := snapshot(t, dir); after != before {
+		t.Errorf("a read-only tool wrote:\nbefore %s\nafter  %s", before, after)
+	}
+}
+
+func TestUnknownTool(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	if msg := c.toolFails("nope", map[string]any{}); !strings.Contains(msg, `unknown tool "nope"`) {
+		t.Errorf("error = %q", msg)
+	}
+}
+
+func TestUnknownMethod(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+	resp := c.call("nope/method", nil)
+	var rpcErr struct {
+		Code int `json:"code"`
+	}
+	if err := json.Unmarshal(resp["error"], &rpcErr); err != nil {
+		t.Fatalf("response = %v, want a protocol error", resp)
+	}
+	if rpcErr.Code != -32601 {
+		t.Errorf("code = %d, want -32601", rpcErr.Code)
+	}
+}
+
+// refreshAll rewrites every index, as a mutating command would after adding a task file by hand.
+func refreshAll(t *testing.T, dir string) {
+	t.Helper()
+	s := load(t, dir)
+	for _, g := range append([]*store.Group{s.Root}, s.Groups...) {
+		if _, err := s.RefreshIndex(g); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// write writes a file, creating its directory.
+func write(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// snapshot renders every file under dir with its content and modification time, so a test can
+// prove that a call wrote nothing.
+func snapshot(t *testing.T, dir string) string {
+	t.Helper()
+	var b strings.Builder
+	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		data := []byte(nil)
+		if !d.IsDir() {
+			if data, err = os.ReadFile(path); err != nil {
+				return err
+			}
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		b.WriteString(rel + "|" + info.ModTime().String() + "|" + string(data) + "\n")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}

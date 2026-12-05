@@ -1,12 +1,12 @@
 ---
 id: mcp-group-review
 title: MCP group review — open the exit review
-status: doing
+status: done
 priority: 2
 tags: [mcp]
 deps: [group-exit]
 created: 2026-12-05T08:29:56Z
-updated: 2026-12-05T16:41:04Z
+updated: 2026-12-05T16:41:18Z
 ---
 
 ## Context
@@ -32,6 +32,7 @@ command to open one.
 
 ## Notes
 
+- Commit: 2bbbad0.
 - The tool is a thin wrapper over `Store.ReviewGroup`, the way `tasks_group_close` wraps
   `Store.CloseGroup`: no rule is re-derived in `internal/mcpserver`, so ids, refusal text and the
   body template cannot drift between the CLI and MCP paths. Any future group write belongs in the

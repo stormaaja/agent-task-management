@@ -1,12 +1,12 @@
 ---
 id: refusal-wording-names-a-flag-the-tools-do-not-have
 title: Refusal wording names a flag the tools do not have
-status: todo
+status: doing
 priority: 2
 tags: [cli, mcp, store]
 deps: []
 created: 2026-12-05T17:03:35Z
-updated: 2026-12-05T17:03:35Z
+updated: 2026-12-05T18:20:01Z
 ---
 
 ## Context

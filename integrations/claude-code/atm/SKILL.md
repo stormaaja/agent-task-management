@@ -26,6 +26,7 @@ hand unless the tool is missing and the user asks for it.
 | `tasks_next` | Ready tasks: todo, every dependency done, by priority |
 | `tasks_groups` | Groups under a parent, with their task counts |
 | `tasks_group_add` | Create a group and its index skeleton |
+| `tasks_group_close` | Close a group once its tasks, review and criteria allow it |
 | `tasks_index` | Regenerate the managed index tables |
 | `tasks_check` | Validate the store and report every finding |
 
@@ -58,7 +59,8 @@ empty update.
 
 A group is not closed by flipping its status. Every task must be `done` or `dropped`, the newest
 exit-review task must be `done`, and every checkbox under the group's `## Exit criteria` must be
-checked; `tasks_check` reports a group whose status contradicts that.
+checked; `tasks_check` reports a group whose status contradicts that. Close it with
+`tasks_group_close`, which refuses and names every missing piece instead of writing.
 
 ## Dogfooding this repository
 

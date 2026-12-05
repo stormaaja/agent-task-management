@@ -151,6 +151,58 @@ func fixtureStore(t *testing.T) string {
 	return dir
 }
 
+// closeableStore is a project whose groups pass every CloseGroup rule: a done task, one checked
+// exit criterion and a done exit review. The nested group is there so a test can close one by
+// name and one by directory path.
+func closeableStore(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), ".tasks")
+	if err := store.Init(dir, "Project", fixedNow); err != nil {
+		t.Fatal(err)
+	}
+	closeableGroup(t, dir, "phase-one", "")
+	closeableGroup(t, dir, "sprint-1", "phase-one")
+	return dir
+}
+
+// closeableGroup adds one group and gives it everything CloseGroup asks for.
+func closeableGroup(t *testing.T, dir, name, parent string) {
+	t.Helper()
+	s := load(t, dir)
+	g, err := s.CreateGroup(name, "phase", "", parent, 0, fixedNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := os.ReadFile(g.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, g.Path, strings.Replace(string(src), "## Tasks",
+		"## Exit criteria\n\n- [x] one criterion\n\n## Tasks", 1))
+
+	s = load(t, dir)
+	task := &store.Task{
+		ID:       strings.ReplaceAll(g.Dir, "/", "-") + "-task",
+		Title:    "A task",
+		Status:   store.StatusDone,
+		Priority: 2,
+		Group:    g.Dir,
+	}
+	task.Created, task.Updated = fixedNow, fixedNow
+	if err := s.AddTask(task); err != nil {
+		t.Fatal(err)
+	}
+	review, err := s.ReviewGroup(g.Dir, fixedNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	review.Status = store.StatusDone
+	if err := s.SaveTask(review); err != nil {
+		t.Fatal(err)
+	}
+	refreshAll(t, dir)
+}
+
 // load reads the store or fails the test.
 func load(t *testing.T, dir string) *store.Store {
 	t.Helper()
@@ -221,7 +273,8 @@ func TestToolsList(t *testing.T) {
 	}
 	want := []string{
 		"tasks_list", "tasks_search", "tasks_get", "tasks_add", "tasks_update", "tasks_move",
-		"tasks_next", "tasks_groups", "tasks_group_add", "tasks_index", "tasks_check",
+		"tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_close", "tasks_index",
+		"tasks_check",
 	}
 	got := make([]string, len(result.Tools))
 	for i, tool := range result.Tools {
@@ -447,6 +500,102 @@ func TestTasksGroupAdd(t *testing.T) {
 	}
 	if msg := c.toolFails("tasks_group_add", map[string]any{"name": "x", "kind": "phase", "parent": "nope"}); !strings.Contains(msg, "no group") {
 		t.Errorf("unknown parent error = %q", msg)
+	}
+}
+
+func TestTasksGroupClose(t *testing.T) {
+	dir := closeableStore(t)
+	c := newClient(t, dir)
+
+	// A top-level group closes by name.
+	var group store.GroupJSON
+	c.toolJSON("tasks_group_close", map[string]any{"group": "phase-one"}, &group)
+	if group.Dir != "phase-one" || group.Status != "done" {
+		t.Errorf("group = %+v, want phase-one done", group)
+	}
+	if group.Body == nil || !strings.Contains(*group.Body, "# phase-one") {
+		t.Errorf("close did not return the index body: %v", group.Body)
+	}
+
+	// A nested group closes by its directory path.
+	c.toolJSON("tasks_group_close", map[string]any{"group": "phase-one/sprint-1"}, &group)
+	if group.Dir != "phase-one/sprint-1" || group.Status != "done" {
+		t.Errorf("group = %+v, want phase-one/sprint-1 done", group)
+	}
+
+	s := load(t, dir)
+	for _, want := range []string{"phase-one", "phase-one/sprint-1"} {
+		if got := s.Group(want).Status; got != store.GroupDone {
+			t.Errorf("%s status = %q, want done", want, got)
+		}
+	}
+	root, err := os.ReadFile(filepath.Join(dir, "index.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(root), "| phase-one | phase | done | 2 | 2 |") {
+		t.Errorf("parent table does not show the group done:\n%s", root)
+	}
+	if findings := s.Check(); len(findings) != 0 {
+		t.Errorf("closed store has findings: %v", findings)
+	}
+}
+
+func TestTasksGroupCloseRefuses(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+	before := snapshot(t, dir)
+
+	msg := c.toolFails("tasks_group_close", map[string]any{"group": "phase-one"})
+	for _, want := range []string{
+		"1 task open (b-todo)",
+		"no exit review; run atm group review phase-one",
+		"no exit criteria; nothing to verify",
+	} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error = %q, want it to name %q", msg, want)
+		}
+	}
+	if after := snapshot(t, dir); after != before {
+		t.Error("a refused close wrote the store")
+	}
+
+	if msg := c.toolFails("tasks_group_close", map[string]any{"group": "nope"}); !strings.Contains(msg, "no group") {
+		t.Errorf("unknown group error = %q", msg)
+	}
+	if msg := c.toolFails("tasks_group_close", map[string]any{"group": ""}); !strings.Contains(msg, "group is empty") {
+		t.Errorf("empty group error = %q", msg)
+	}
+}
+
+func TestTasksGroupCloseNamesTheOpenReviewAndCriteria(t *testing.T) {
+	dir := closeableStore(t)
+	index := filepath.Join(dir, "phase-one", "index.md")
+	src, err := os.ReadFile(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, index, strings.Replace(string(src), "- [x] one criterion", "- [ ] one criterion", 1))
+	s := load(t, dir)
+	review := s.Task("phase-one-exit-review")
+	review.Status = store.StatusTodo
+	if err := s.SaveTask(review); err != nil {
+		t.Fatal(err)
+	}
+
+	c := newClient(t, dir)
+	before := snapshot(t, dir)
+	msg := c.toolFails("tasks_group_close", map[string]any{"group": "phase-one"})
+	for _, want := range []string{
+		"newest exit review phase-one-exit-review is todo",
+		"1 exit criterion unchecked",
+	} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error = %q, want it to name %q", msg, want)
+		}
+	}
+	if after := snapshot(t, dir); after != before {
+		t.Error("a refused close wrote the store")
 	}
 }
 

@@ -1,12 +1,12 @@
 ---
 id: mcp-group-close
 title: MCP group close — close a group through its exit review
-status: todo
+status: doing
 priority: 1
 tags: [mcp]
 deps: [group-exit]
 created: 2026-12-05T08:29:56Z
-updated: 2026-12-05T08:53:07Z
+updated: 2026-12-05T10:10:27Z
 ---
 
 ## Context

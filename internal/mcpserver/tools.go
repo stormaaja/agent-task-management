@@ -158,6 +158,12 @@ var toolSpecs = []toolSpec{
 		run: addGroup,
 	},
 	{
+		name:        "tasks_group_close",
+		description: "Close a group, if every task is done or dropped, the newest exit review is done and every exit criterion is checked. A refusal names every reason and writes nothing.",
+		schema:      object(map[string]any{"group": str("Group directory or name")}, "group"),
+		run:         closeGroup,
+	},
+	{
 		name:        "tasks_index",
 		description: "Regenerate the managed tables of one group's index, or of every index when group is omitted.",
 		schema:      object(map[string]any{"group": str("Group directory or name; omitted refreshes every index")}),
@@ -529,6 +535,29 @@ func refreshIndexes(s *Server, raw json.RawMessage) (any, error) {
 		out = append(out, result{Group: g.Dir, Written: written})
 	}
 	return out, nil
+}
+
+// closeGroup closes the group through the store's own rule and its reasons, so that the tool and
+// `atm group close` cannot drift apart.
+func closeGroup(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		Group string `json:"group"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	if a.Group == "" {
+		return nil, fmt.Errorf("group is empty")
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	g, err := st.CloseGroup(a.Group, s.now())
+	if err != nil {
+		return nil, err
+	}
+	return store.NewGroupJSON(st, g, true), nil
 }
 
 func checkStore(s *Server, raw json.RawMessage) (any, error) {

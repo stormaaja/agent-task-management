@@ -8,8 +8,9 @@ server read and write those files; git is the database.
 
 **Agents work the backlog through the `atm` MCP tools**, the `tasks_*` set served by the `atm`
 MCP server, among them: read with `tasks_get`, `tasks_list`, `tasks_next` and `tasks_search`,
-write with `tasks_add`, `tasks_update` and `tasks_move`, group with `tasks_groups` and
-`tasks_group_add`, keep the indexes honest with `tasks_index` and `tasks_check`. An agent never
+write with `tasks_add`, `tasks_update` and `tasks_move`, group with `tasks_groups`,
+`tasks_group_add` and `tasks_group_close`, keep the indexes honest with `tasks_index` and
+`tasks_check`. An agent never
 writes those files by hand; the tools exist so that it does not have to.
 
 ## Which guide to read

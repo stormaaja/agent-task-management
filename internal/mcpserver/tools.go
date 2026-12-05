@@ -30,6 +30,16 @@ func defs() []map[string]any {
 	return out
 }
 
+// ToolNames returns the tool names tools/list advertises, in its order. The agent integrations
+// are tested against it, so a new tool cannot ship without being named in the skills.
+func ToolNames() []string {
+	out := make([]string, len(toolSpecs))
+	for i, tool := range toolSpecs {
+		out[i] = tool.name
+	}
+	return out
+}
+
 // call runs one tool and renders its result as indented JSON, the same shape the CLI prints.
 func (s *Server) call(p callParams) (string, error) {
 	for _, tool := range toolSpecs {

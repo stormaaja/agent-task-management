@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "atm": {
+      "command": "atm",
+      "args": ["mcp"]
+    }
+  }
+}

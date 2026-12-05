@@ -414,6 +414,40 @@ Add the server to `~/.pi/agent/mcp.json` (all projects) or `.pi/mcp.json` (this 
 Check it with `pi mcp list` or `/mcp` inside pi. If the client does not start the server in the
 repository, use an absolute `--dir`.
 
+This repository commits `.pi/mcp.json` with that entry, so pi finds the server here once project
+trust is granted. `make install` puts the binary in `~/go/bin`; keep that directory on `PATH`, or
+write the absolute path as the `command`. The pi skill is `integrations/pi/atm/SKILL.md`: copy it to
+`~/.pi/agent/skills/atm/SKILL.md` for every project, or to `.pi/skills/atm/SKILL.md` or
+`.agents/skills/atm/SKILL.md` in this repository (project skills are read after project trust).
+
+### 8.2 A generic client
+
+Every stdio client takes the same command and arguments; the `mcpServers` shape below is the one
+Claude Code and Claude Desktop read. An absolute `--dir` makes the server independent of the
+client's working directory:
+
+```json
+{
+  "mcpServers": {
+    "atm": {
+      "command": "/home/you/go/bin/atm",
+      "args": ["mcp", "--dir", "/home/you/repo/.tasks"]
+    }
+  }
+}
+```
+
+Claude Code also takes it from the command line:
+
+```sh
+claude mcp add atm -- atm mcp
+```
+
+The Claude Code skill is `integrations/claude-code/atm/SKILL.md`, the same bytes as the pi one;
+copy it to `~/.claude/skills/atm/SKILL.md` or `.claude/skills/atm/SKILL.md`. Both files are
+checked against the tool list in the code by `integrations/skills_test.go`, so a new tool cannot
+ship without being named in the skill, and a divergence between the two copies fails the test.
+
 ## 9. Working by hand
 
 The files are the interface: creating a task means writing `.tasks/<group>/<id>.md`, moving one

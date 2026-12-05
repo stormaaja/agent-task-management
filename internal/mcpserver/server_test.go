@@ -275,8 +275,8 @@ func TestToolsList(t *testing.T) {
 	}
 	want := []string{
 		"tasks_list", "tasks_search", "tasks_get", "tasks_add", "tasks_update", "tasks_move",
-		"tasks_rm", "tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_get", "tasks_group_review",
-		"tasks_group_close", "tasks_index", "tasks_check",
+		"tasks_rm", "tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_get", "tasks_group_update",
+		"tasks_group_review", "tasks_group_close", "tasks_index", "tasks_check",
 	}
 	got := make([]string, len(result.Tools))
 	for i, tool := range result.Tools {
@@ -678,6 +678,126 @@ func reviewStore(t *testing.T) string {
 	}
 	refreshAll(t, dir)
 	return dir
+}
+
+func TestTasksGroupUpdate(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	var group store.GroupJSON
+	c.toolJSON("tasks_group_update", map[string]any{"group": "phase-one", "title": "Renamed"}, &group)
+	if group.Title != "Renamed" || group.Kind != "phase" || group.Status != "planned" {
+		t.Errorf("group after a title update = %+v", group)
+	}
+	src, err := os.ReadFile(filepath.Join(dir, "phase-one", "index.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), "\n# Renamed\n") || !strings.Contains(string(src), "kind: phase\n") {
+		t.Errorf("the title is not in the file:\n%s", src)
+	}
+
+	c.toolJSON("tasks_group_update", map[string]any{"group": "phase-one", "order": 3}, &group)
+	if group.Order != 3 || group.Title != "Renamed" {
+		t.Errorf("group after an order update = %+v", group)
+	}
+
+	c.toolJSON("tasks_group_update", map[string]any{
+		"group": "phase-one",
+		"body":  "\n# Body title\n\n## Scope\n\nWritten verbatim.\n",
+	}, &group)
+	if group.Title != "Body title" {
+		t.Errorf("title = %q, want it read back from the new body's H1", group.Title)
+	}
+	if group.Body == nil {
+		t.Fatal("no body in the result")
+	}
+	for _, want := range []string{"Written verbatim.\n", "<!-- atm:tasks -->", "<!-- /atm:tasks -->"} {
+		if !strings.Contains(*group.Body, want) {
+			t.Errorf("body does not contain %q:\n%s", want, *group.Body)
+		}
+	}
+
+	// A combination: the body is written first, then its H1 renamed and the order set.
+	c.toolJSON("tasks_group_update", map[string]any{
+		"group": "phase-one",
+		"body":  "\n# Ignored\n\n## Scope\n\nStill here.\n",
+		"title": "Winning",
+		"order": 4,
+	}, &group)
+	if group.Title != "Winning" || group.Order != 4 {
+		t.Errorf("group after a combined update = %+v", group)
+	}
+	if group.Body == nil || !strings.Contains(*group.Body, "Still here.\n") {
+		t.Errorf("the body did not survive the rename: %v", group.Body)
+	}
+
+	// A nested group is found by its name and by its directory; the parent refreshed is the
+	// group above it, not the root.
+	c.toolJSON("tasks_group_add", map[string]any{"name": "sprint-1", "kind": "sprint", "parent": "phase-one"}, &group)
+	c.toolJSON("tasks_group_update", map[string]any{"group": "sprint-1", "title": "By name"}, &group)
+	if group.Dir != "phase-one/sprint-1" || group.Title != "By name" {
+		t.Errorf("group by name = %+v", group)
+	}
+	c.toolJSON("tasks_group_update", map[string]any{"group": "phase-one/sprint-1", "title": "By directory"}, &group)
+	if group.Title != "By directory" {
+		t.Errorf("group by directory = %+v", group)
+	}
+
+	if findings := load(t, dir).Check(); len(findings) != 0 {
+		t.Errorf("store after updates has findings: %v", findings)
+	}
+}
+
+func TestTasksGroupUpdateRootGroup(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	// The project root is a group with an empty directory, and the tool addresses it that way.
+	var group store.GroupJSON
+	c.toolJSON("tasks_group_update", map[string]any{"group": "", "title": "Root renamed"}, &group)
+	if group.Dir != "" || group.Title != "Root renamed" {
+		t.Errorf("root group = %+v", group)
+	}
+	src, err := os.ReadFile(filepath.Join(dir, "index.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), "\n# Root renamed\n") {
+		t.Errorf("the root index does not carry the new H1:\n%s", src)
+	}
+	if findings := load(t, dir).Check(); len(findings) != 0 {
+		t.Errorf("store after a root update has findings: %v", findings)
+	}
+}
+
+func TestTasksGroupUpdateRefuses(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	before := snapshot(t, dir)
+	cases := []struct {
+		name string
+		args map[string]any
+		want string
+	}{
+		{"unknown group", map[string]any{"group": "nope", "title": "x"}, "no group"},
+		{"empty update", map[string]any{"group": "phase-one"}, "nothing to change"},
+		{"empty title", map[string]any{"group": "phase-one", "title": "  "}, "title cannot be empty"},
+		{"done status", map[string]any{"group": "phase-one", "status": "done"}, "tasks_group_close"},
+		{"other status", map[string]any{"group": "phase-one", "status": "active"}, "no other transition"},
+		{"kind", map[string]any{"group": "phase-one", "kind": "sprint"}, "tasks_group_add"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if msg := c.toolFails("tasks_group_update", tc.args); !strings.Contains(msg, tc.want) {
+				t.Errorf("error = %q, want it to contain %q", msg, tc.want)
+			}
+		})
+	}
+	if after := snapshot(t, dir); after != before {
+		t.Error("a refused update wrote the store")
+	}
 }
 
 func TestTasksGroupReview(t *testing.T) {

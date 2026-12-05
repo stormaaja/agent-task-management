@@ -218,6 +218,34 @@ func indexTitle(body, fallback string) string {
 	return fallback
 }
 
+// indexRetitle replaces the first H1 in body with "# title", keeping everything else, or
+// prepends one when the body has none. Fenced code is skipped, as indexTitle skips it.
+func indexRetitle(body, title string) string {
+	pos := 0
+	fence := ""
+	for _, raw := range strings.SplitAfter(body, "\n") {
+		trimmed := strings.TrimSpace(raw)
+		switch {
+		case fence != "":
+			if strings.HasPrefix(trimmed, fence) {
+				fence = ""
+			}
+		case strings.HasPrefix(trimmed, "```"):
+			fence = "```"
+		case strings.HasPrefix(trimmed, "~~~"):
+			fence = "~~~"
+		case strings.HasPrefix(raw, "# "):
+			line := "# " + title
+			if strings.HasSuffix(raw, "\n") {
+				line += "\n"
+			}
+			return body[:pos] + line + body[pos+len(raw):]
+		}
+		pos += len(raw)
+	}
+	return NormalizeBody("# " + title + "\n" + body)
+}
+
 // dirName is the last element of dir, or "" when dir names no directory ("" or ".").
 func dirName(dir string) string {
 	if dir == "" || dir == "." || dir == string(filepath.Separator) {

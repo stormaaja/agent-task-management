@@ -239,6 +239,30 @@ func (s *Store) RefreshIndex(g *Group) (bool, error) {
 	return true, nil
 }
 
+// keepBlocks carries the managed blocks the old body had into a replacement body that does not
+// name them, so a body rewrite cannot drop a generated table. Their contents are refreshed
+// afterwards like any other block. A malformed marker in the new body is an error, so a bad body
+// is refused before anything is written.
+func keepBlocks(oldBody, newBody, eol string) (string, error) {
+	for _, kind := range []BlockKind{BlockTasks, BlockGroups} {
+		_, _, ok, err := blockSpan(newBody, kind)
+		if err != nil {
+			return "", err
+		}
+		if ok {
+			continue
+		}
+		start, end, oldOK, err := blockSpan(oldBody, kind)
+		if err != nil || !oldOK {
+			continue
+		}
+		if newBody, err = writeBlock(newBody, kind, oldBody[start:end], eol); err != nil {
+			return "", err
+		}
+	}
+	return newBody, nil
+}
+
 // writeBlock replaces the block of kind in body with text, or appends it when the body has none.
 func writeBlock(body string, kind BlockKind, text, eol string) (string, error) {
 	text = withLineEnding(text, eol)

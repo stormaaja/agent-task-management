@@ -134,3 +134,196 @@ func TestCreateGroupRefusesANonSlug(t *testing.T) {
 		}
 	}
 }
+
+func pstr(s string) *string { return &s }
+func pint(i int) *int       { return &i }
+
+// groupDoc reads the file a group lives in.
+func groupDoc(t *testing.T, g *Group) string {
+	t.Helper()
+	src, err := os.ReadFile(g.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(src)
+}
+
+func TestUpdateGroupTitle(t *testing.T) {
+	s := groupStore(t)
+	g := s.Group("phase-one")
+
+	updated, err := s.UpdateGroup("phase-one", GroupUpdate{Title: pstr("Phase one, renamed")}, groupNow)
+	if err != nil {
+		t.Fatalf("UpdateGroup: %v", err)
+	}
+	if updated.Title != "Phase one, renamed" {
+		t.Errorf("title = %q, want the new H1", updated.Title)
+	}
+	doc := groupDoc(t, g)
+	if !strings.Contains(doc, "\n# Phase one, renamed\n") {
+		t.Errorf("no new H1:\n%s", doc)
+	}
+	if strings.Contains(doc, "# Phase one\n") {
+		t.Errorf("the old H1 survived:\n%s", doc)
+	}
+	for _, want := range []string{"kind: phase\n", "status: active\n", "updated: 2026-12-04T20:00:00Z\n"} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("missing %q:\n%s", want, doc)
+		}
+	}
+	updated, err = s.UpdateGroup("phase-one", GroupUpdate{Title: pstr("  Padded  ")}, groupNow)
+	if err != nil {
+		t.Fatalf("UpdateGroup: %v", err)
+	}
+	if updated.Title != "Padded" {
+		t.Errorf("title = %q, want the padded title trimmed", updated.Title)
+	}
+	if doc := groupDoc(t, g); !strings.Contains(doc, "\n# Padded\n") {
+		t.Errorf("the file and the answer disagree about the title:\n%s", doc)
+	}
+
+	if findings := mustLoad(t, s.Dir).Check(); len(findings) != 0 {
+		t.Errorf("store after update has findings: %v", findings)
+	}
+}
+
+func TestUpdateGroupOrder(t *testing.T) {
+	s := groupStore(t)
+	if _, err := s.CreateGroup("phase-two", "phase", "", "", 2, groupNow); err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	s = mustLoad(t, s.Dir)
+	g := s.Group("phase-one")
+	root := filepath.Join(s.Dir, "index.md")
+
+	updated, err := s.UpdateGroup("phase-one", GroupUpdate{Order: pint(7)}, groupNow)
+	if err != nil {
+		t.Fatalf("UpdateGroup: %v", err)
+	}
+	if updated.Order != 7 {
+		t.Errorf("order = %d, want 7", updated.Order)
+	}
+	doc := groupDoc(t, g)
+	if !strings.Contains(doc, "order: 7\n") {
+		t.Errorf("frontmatter has no new order:\n%s", doc)
+	}
+	if !strings.Contains(doc, "# Phase one\n") {
+		t.Errorf("the title changed with the order:\n%s", doc)
+	}
+	parent, err := os.ReadFile(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Index(string(parent), "| phase-two |") > strings.Index(string(parent), "| phase-one |") {
+		t.Errorf("the parent table did not re-sort by the new order:\n%s", parent)
+	}
+}
+
+func TestUpdateGroupBody(t *testing.T) {
+	s := groupStore(t)
+	if _, err := s.CreateGroup("phase-two", "phase", "", "", 2, groupNow); err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	g := s.Group("phase-two")
+	body := "\n# Body title\n\n## Scope\n\nA paragraph with a pipe | in it.\n\nSome prose above where the blocks were.\n"
+
+	updated, err := s.UpdateGroup("phase-two", GroupUpdate{Body: pstr(body)}, groupNow)
+	if err != nil {
+		t.Fatalf("UpdateGroup: %v", err)
+	}
+	if updated.Title != "Body title" {
+		t.Errorf("title = %q, want it read back from the body's H1", updated.Title)
+	}
+	doc := groupDoc(t, g)
+	for _, want := range []string{"A paragraph with a pipe | in it.\n", "Some prose above where the blocks were.\n", "<!-- atm:tasks -->", "<!-- /atm:tasks -->", "<!-- atm:groups -->", "<!-- /atm:groups -->"} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("missing %q:\n%s", want, doc)
+		}
+	}
+}
+
+func TestUpdateGroupRefusesABrokenBlock(t *testing.T) {
+	s := groupStore(t)
+	if _, err := s.CreateGroup("phase-two", "phase", "", "", 2, groupNow); err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	g := s.Group("phase-two")
+	before := groupDoc(t, g)
+
+	_, err := s.UpdateGroup("phase-two", GroupUpdate{Body: pstr("\n# Title\n\n<!-- atm:tasks -->\n")}, groupNow)
+	if err == nil {
+		t.Fatal("a body with an unclosed block was accepted")
+	}
+	if after := groupDoc(t, g); after != before {
+		t.Error("a refused update wrote the file")
+	}
+}
+
+func TestUpdateGroupTitleAndBodyAndOrder(t *testing.T) {
+	s := groupStore(t)
+	g := s.Group("phase-one")
+	body := "\n# Ignored title\n\n## Scope\n\nKept.\n"
+
+	updated, err := s.UpdateGroup("phase-one", GroupUpdate{
+		Title: pstr("Winning title"),
+		Order: pint(3),
+		Body:  pstr(body),
+	}, groupNow)
+	if err != nil {
+		t.Fatalf("UpdateGroup: %v", err)
+	}
+	if updated.Title != "Winning title" || updated.Order != 3 {
+		t.Errorf("title/order = %q/%d, want Winning title/3", updated.Title, updated.Order)
+	}
+	doc := groupDoc(t, g)
+	if !strings.Contains(doc, "\n# Winning title\n") || strings.Contains(doc, "# Ignored title\n") {
+		t.Errorf("the title did not win over the body's H1:\n%s", doc)
+	}
+	if !strings.Contains(doc, "Kept.\n") {
+		t.Errorf("the body did not survive the title rename:\n%s", doc)
+	}
+}
+
+func TestUpdateGroupEmptyBody(t *testing.T) {
+	s := groupStore(t)
+	if _, err := s.CreateGroup("phase-two", "phase", "", "", 2, groupNow); err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	updated, err := s.UpdateGroup("phase-two", GroupUpdate{Body: pstr("")}, groupNow)
+	if err != nil {
+		t.Fatalf("UpdateGroup: %v", err)
+	}
+	// The empty body is written as given, then the refresh re-appends the two generated blocks.
+	if updated.Title != "phase-two" {
+		t.Errorf("title = %q, want the name fallback", updated.Title)
+	}
+	doc := groupDoc(t, updated)
+	for _, want := range []string{"<!-- atm:tasks -->", "<!-- /atm:tasks -->", "<!-- atm:groups -->", "<!-- /atm:groups -->"} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("the empty body dropped %s:\n%s", want, doc)
+		}
+	}
+	if strings.Contains(doc, "\n# ") {
+		t.Errorf("an empty body grew an H1:\n%s", doc)
+	}
+}
+
+func TestUpdateGroupRefuses(t *testing.T) {
+	s := groupStore(t)
+	g := s.Group("phase-one")
+	before := groupDoc(t, g)
+
+	_, err := s.UpdateGroup("nope", GroupUpdate{Title: pstr("x")}, groupNow)
+	var missing *NotFound
+	if !errors.As(err, &missing) {
+		t.Errorf("unknown group: err = %v, want a NotFound", err)
+	}
+	for _, u := range []GroupUpdate{{}, {Title: pstr("  ")}} {
+		if _, err := s.UpdateGroup("phase-one", u, groupNow); err == nil {
+			t.Errorf("UpdateGroup(%+v) succeeded, want an error", u)
+		}
+	}
+	if after := groupDoc(t, g); after != before {
+		t.Error("a refused update wrote the file")
+	}
+}

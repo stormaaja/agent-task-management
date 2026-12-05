@@ -173,6 +173,17 @@ var toolSpecs = []toolSpec{
 		run:         getGroup,
 	},
 	{
+		name:        "tasks_group_update",
+		description: "Change a group's title, order or body, and only the fields you name. The body is the H1 and the sections, written verbatim; the managed blocks are kept. Done is closed with tasks_group_close and the kind is fixed at creation.",
+		schema: object(map[string]any{
+			"group": str("Group directory or name; empty is the project root"),
+			"title": str("New H1 title"),
+			"order": integer("Sort key in the parent's table"),
+			"body":  str("New body: the H1 and the sections, written verbatim"),
+		}, "group"),
+		run: updateGroup,
+	},
+	{
 		name:        "tasks_group_review",
 		description: "Open a group's next exit review: the criteria as copied, a findings table and the verdict rule. Refused while a review is open, or on a done or dropped group.",
 		schema:      object(map[string]any{"group": str("Group directory or name")}, "group"),
@@ -594,6 +605,39 @@ func getGroup(s *Server, raw json.RawMessage) (any, error) {
 	g := st.Group(a.Group)
 	if g == nil {
 		return nil, fmt.Errorf("no group %q", a.Group)
+	}
+	return store.NewGroupJSON(st, g, true), nil
+}
+
+// updateGroup writes the named fields of a group's index through the store's own rule, so the
+// tool and any future CLI command share the refusals and the index refresh. kind and status are
+// refused here, each naming the tool that owns it, so a group cannot be fixed by accident or
+// skip its exit review.
+func updateGroup(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		Group  string  `json:"group"`
+		Title  *string `json:"title"`
+		Order  *int    `json:"order"`
+		Body   *string `json:"body"`
+		Status *string `json:"status"`
+		Kind   *string `json:"kind"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	if a.Kind != nil {
+		return nil, fmt.Errorf("kind is fixed at creation; create a new group with tasks_group_add")
+	}
+	if a.Status != nil {
+		return nil, fmt.Errorf("status is not changed here; a done group is closed with tasks_group_close, and no other transition has a tool yet")
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	g, err := st.UpdateGroup(a.Group, store.GroupUpdate{Title: a.Title, Order: a.Order, Body: a.Body}, s.now())
+	if err != nil {
+		return nil, err
 	}
 	return store.NewGroupJSON(st, g, true), nil
 }

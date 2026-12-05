@@ -28,6 +28,7 @@ hand unless the tool is missing and the user asks for it.
 | `tasks_groups` | Groups under a parent, with their task counts |
 | `tasks_group_add` | Create a group and its index skeleton |
 | `tasks_group_get` | One group's index: spec, exit criteria and task table |
+| `tasks_group_update` | Change a group's title, order or body; only the fields you name |
 | `tasks_group_review` | Open a group's next exit review, once its tasks are closed |
 | `tasks_group_close` | Close a group once its tasks, review and criteria allow it |
 | `tasks_index` | Regenerate the managed index tables |

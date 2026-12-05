@@ -66,7 +66,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | mcp-group-get | MCP group show — read a group index | done |
 | mcp-group-review | MCP group review — open the exit review | done |
 | mcp-group-status | MCP group status — active, dropped and reopening | todo |
-| mcp-group-update | MCP group update — write a group's index | todo |
+| mcp-group-update | MCP group update — write a group's index | doing |
 | mcp-rm | MCP rm — delete a task | done |
 | mcp-server | MCP server over the store | done |
 | phase-1-exit-review | Exit review — phase 1 against its spec | todo |

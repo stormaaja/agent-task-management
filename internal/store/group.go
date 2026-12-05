@@ -78,6 +78,59 @@ func groupSkeleton(title string) string {
 		"\n## Groups\n\n" + RenderGroupsBlock(nil, nil)
 }
 
+// GroupUpdate names the fields UpdateGroup may change. A nil field is left as it is, so an
+// update rewrites only what the caller named. Title wins over the body's own H1 when both are
+// given: the body is written first, then the H1 is renamed.
+type GroupUpdate struct {
+	Title *string
+	Order *int
+	Body  *string
+}
+
+// UpdateGroup writes the named fields of a group's index and refreshes the group and every index
+// above it. The body is stored the way a task body is, empty included, and the title is read
+// back from the first H1, so the file and the model cannot disagree. An unknown group, an empty
+// update and an empty title are refused before anything is written.
+func (s *Store) UpdateGroup(name string, u GroupUpdate, now time.Time) (*Group, error) {
+	g, err := s.group(name)
+	if err != nil {
+		return nil, err
+	}
+	if u.Title == nil && u.Order == nil && u.Body == nil {
+		return nil, fmt.Errorf("nothing to change; name at least one of title, order or body")
+	}
+	title := ""
+	if u.Title != nil {
+		title = strings.TrimSpace(*u.Title)
+		if title == "" {
+			return nil, fmt.Errorf("title cannot be empty")
+		}
+	}
+
+	if u.Body != nil {
+		body, err := keepBlocks(g.Body, NormalizeBody(*u.Body), "\n")
+		if err != nil {
+			return nil, err
+		}
+		g.Body = body
+	}
+	if u.Title != nil {
+		g.Body = indexRetitle(g.Body, title)
+	}
+	g.Title = indexTitle(g.Body, g.Name)
+	if u.Order != nil {
+		g.Order = *u.Order
+	}
+	g.Updated = now
+	if err := writeFileAtomic(g.Path, g.Render()); err != nil {
+		return nil, fmt.Errorf("group update: %w", err)
+	}
+	if err := s.refreshIndexes(g.Dir); err != nil {
+		return g, err
+	}
+	return g, nil
+}
+
 // ReviewGroup creates the group's next exit-review task: the id follows the group, every other
 // task in the group is a dependency, and the body carries the criteria, a findings table and the
 // verdict rule. It refuses while a review is open, because the newest review is the group's gate

@@ -417,6 +417,7 @@ repository or pass `--dir`. Logs go to stderr.
 | `tasks_groups` | `parent?` |
 | `tasks_group_add` | `name`, `kind`, `title?`, `parent?`, `order?` |
 | `tasks_group_get` | `group` |
+| `tasks_group_update` | `group`, `title?`, `order?`, `body?` |
 | `tasks_group_review` | `group` |
 | `tasks_group_close` | `group` |
 | `tasks_index` | `group?` |
@@ -429,6 +430,14 @@ tool that names a `group` accepts a directory or a name, and `""` means the proj
 an omitted `group` falls back to the only group, or the root. `tasks_group_get` reads a group
 the way `group show` does: it accepts a directory or a name, `""` is the project root, and it
 prints the object `atm group show --json` prints, the task table inside the body.
+`tasks_group_update` rewrites only the fields it names and stores the body the way `tasks_add`
+stores a task's body, empty included; the body is the H1 and the sections, written verbatim, and
+the title is read back from the first H1, so the file and the answer cannot disagree. The managed
+blocks survive a body rewrite and are rendered fresh, and the parent index is refreshed because
+the table above sorts by `order`. `kind` and any `status` are refused: the kind is fixed at
+creation (`tasks_group_add`), and a done group is closed with `tasks_group_close` while the other
+transitions have no tool yet. An unknown group, an empty update and an empty title are tool
+errors that write nothing.
 `tasks_group_review` opens the group's next exit review through the same rule as
 `atm group review`: the id follows the group, every other task is a dependency, the criteria are
 copied into the body with the findings table and the verdict rule, and an open review, a `done`

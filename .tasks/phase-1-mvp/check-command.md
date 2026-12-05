@@ -1,12 +1,12 @@
 ---
 id: check-command
 title: check validates the store
-status: doing
+status: done
 priority: 2
 tags: [cli, store]
 deps: [index-refresh]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-05T05:56:22Z
+updated: 2026-12-05T06:06:10Z
 ---
 
 ## Context
@@ -57,3 +57,5 @@ then message, so the output is stable for a hook and for a test.
 `check` is the one command that must read a store with findings, so it does not use
 `c.load()`: it resolves and loads directly and returns a silent exit 4 after printing, which
 keeps `error: …` off stderr while the exit code still blocks.
+
+Landed in 53cdd95.

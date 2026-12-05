@@ -1,12 +1,12 @@
 ---
 id: group-commands
 title: "Group commands — new, list, show"
-status: doing
+status: done
 priority: 2
 tags: [cli, store]
 deps: [store-layout]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-05T06:26:04Z
+updated: 2026-12-05T06:47:18Z
 ---
 
 ## Context
@@ -46,3 +46,5 @@ The CLI checks the slug of the name and the kind first, so a typo is a usage err
 
 `group list` relies on the loader's sort (order, then name), the same order the `atm:groups`
 table uses; the counts come from `TaskCounts`, so list and table cannot disagree.
+
+Landed in 7fc7aa8.

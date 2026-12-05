@@ -63,7 +63,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | mcp-docs | MCP configuration and pi skill | done |
 | mcp-filters | MCP filters — parity with the CLI filters | todo |
 | mcp-group-close | MCP group close — close a group through its exit review | done |
-| mcp-group-get | MCP group show — read a group index | doing |
+| mcp-group-get | MCP group show — read a group index | done |
 | mcp-group-review | MCP group review — open the exit review | todo |
 | mcp-group-status | MCP group status — active, dropped and reopening | todo |
 | mcp-group-update | MCP group update — write a group's index | todo |

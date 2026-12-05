@@ -509,8 +509,11 @@ func TestTasksRmRefuses(t *testing.T) {
 	refreshAll(t, dir)
 
 	before := snapshot(t, dir)
-	if msg := c.toolFails("tasks_rm", map[string]any{"id": "a-done"}); !strings.Contains(msg, "c-waiting") {
-		t.Errorf("dependency refusal = %q, want it to name the dependent task", msg)
+	// The refusal is the store's, word for word: it names the dependent task and says "force",
+	// which this tool's argument is called too.
+	want := "a-done is a dependency of c-waiting; use force to remove it anyway"
+	if msg := c.toolFails("tasks_rm", map[string]any{"id": "a-done"}); msg != want {
+		t.Errorf("dependency refusal = %q, want %q", msg, want)
 	}
 	if msg := c.toolFails("tasks_rm", map[string]any{"id": "ghost"}); msg != `no task with id "ghost"` {
 		t.Errorf("unknown id error = %q", msg)

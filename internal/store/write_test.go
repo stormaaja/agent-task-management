@@ -120,6 +120,27 @@ func TestAddTaskRefusesAnUnknownGroup(t *testing.T) {
 	}
 }
 
+func TestRemoveTaskRefusalNamesTheRemedy(t *testing.T) {
+	s := writeStore(t)
+	dependent := newTask("beta", "phase-1")
+	dependent.Deps = []string{"alpha"}
+	if err := s.AddTask(dependent); err != nil {
+		t.Fatalf("AddTask: %v", err)
+	}
+
+	err := s.RemoveTask("alpha", false)
+	var conflict *Conflict
+	if !errors.As(err, &conflict) {
+		t.Fatalf("RemoveTask = %v, want a Conflict", err)
+	}
+	// The remedy is caller-neutral: it names the dependent task and says "force", which both
+	// `atm rm --force` and `tasks_rm` with `force: true` read truthfully. It must not name a
+	// flag, because the MCP tool has none.
+	if want := "alpha is a dependency of beta; use force to remove it anyway"; err.Error() != want {
+		t.Errorf("error = %q, want %q", err, want)
+	}
+}
+
 func TestMoveTaskRefusesAFileThatIsAlreadyThere(t *testing.T) {
 	// A hand copy left a second alpha behind: the model still loads, but the destination path is
 	// taken, so the move must refuse rather than overwrite it.

@@ -632,7 +632,7 @@ func TestRmRefusesWhileAnotherTaskDependsOnItOnly(t *testing.T) {
 	if code != cli.ExitInvalidStore {
 		t.Fatalf("code = %d, want %d (stderr %q)", code, cli.ExitInvalidStore, stderr)
 	}
-	if want := "b-todo is a dependency of e-waiting; use --force"; !strings.Contains(stderr, want) {
+	if want := "b-todo is a dependency of e-waiting; use force to remove it anyway"; !strings.Contains(stderr, want) {
 		t.Errorf("stderr = %q, want it to contain %q", stderr, want)
 	}
 	if after := h.snapshot(); !sameFiles(before, after) {

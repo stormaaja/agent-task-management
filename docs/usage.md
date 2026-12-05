@@ -236,7 +236,7 @@ $ atm move cli-init --group phase-2-import
 moved cli-init to phase-2-import
 
 $ atm rm cli-init
-error: cli-init is a dependency of mcp-server; use --force
+error: cli-init is a dependency of mcp-server; use force to remove it anyway
 ```
 
 Body input on `new` and `update`: `--body TEXT`, `--body -` to read stdin, or `--body-file

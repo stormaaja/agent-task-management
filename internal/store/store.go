@@ -399,7 +399,8 @@ func (s *Store) RemoveTask(id string, force bool) error {
 	}
 	if !force {
 		if dependent := s.Dependent(id); dependent != "" {
-			return conflictf("%s is a dependency of %s; use --force", id, dependent)
+			// Caller-neutral: `atm rm` reads "--force" as `force`, and so does `tasks_rm`.
+			return conflictf("%s is a dependency of %s; use force to remove it anyway", id, dependent)
 		}
 	}
 	if t.Path == "" {

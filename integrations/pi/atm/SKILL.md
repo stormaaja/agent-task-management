@@ -23,6 +23,7 @@ hand unless the tool is missing and the user asks for it.
 | `tasks_add` | Create a task; the id is the slug of the title unless given |
 | `tasks_update` | Change only the fields you name, including `add_tags`/`add_deps` |
 | `tasks_move` | Move a task to another group, keeping its id |
+| `tasks_rm` | Delete a task; refused while another task depends on it, unless `force` |
 | `tasks_next` | Ready tasks: todo, every dependency done, by priority |
 | `tasks_groups` | Groups under a parent, with their task counts |
 | `tasks_group_add` | Create a group and its index skeleton |

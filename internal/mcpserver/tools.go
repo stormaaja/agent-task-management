@@ -131,6 +131,15 @@ var toolSpecs = []toolSpec{
 		run: moveTask,
 	},
 	{
+		name:        "tasks_rm",
+		description: "Delete a task and refresh its group's index. Refused while another task depends on it, unless force is true.",
+		schema: object(map[string]any{
+			"id":    str("Task id"),
+			"force": boolean("Delete even while another task depends on it"),
+		}, "id"),
+		run: rmTask,
+	},
+	{
 		name:        "tasks_next",
 		description: "Ready tasks: todo, every dependency done. By priority, then group order, then id.",
 		schema: object(map[string]any{
@@ -435,6 +444,32 @@ func moveTask(s *Server, raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	return store.NewTaskJSON(task, false), nil
+}
+
+// rmTask deletes through the store's own rule, so the tool and `atm rm` share the guard, the
+// refusal message and the index refresh.
+func rmTask(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		ID    string `json:"id"`
+		Force bool   `json:"force"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	if a.ID == "" {
+		return nil, fmt.Errorf("id is empty")
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	if err := st.RemoveTask(a.ID, a.Force); err != nil {
+		return nil, err
+	}
+	return struct {
+		ID      string `json:"id"`
+		Deleted bool   `json:"deleted"`
+	}{a.ID, true}, nil
 }
 
 func nextTasks(s *Server, raw json.RawMessage) (any, error) {

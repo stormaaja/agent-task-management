@@ -1,12 +1,12 @@
 ---
 id: mcp-rm
 title: MCP rm — delete a task
-status: todo
+status: doing
 priority: 2
 tags: [mcp]
 deps: [cli-writes]
 created: 2026-12-05T08:29:56Z
-updated: 2026-12-05T08:53:07Z
+updated: 2026-12-05T16:58:12Z
 ---
 
 ## Context

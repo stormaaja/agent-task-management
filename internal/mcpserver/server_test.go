@@ -275,7 +275,7 @@ func TestToolsList(t *testing.T) {
 	}
 	want := []string{
 		"tasks_list", "tasks_search", "tasks_get", "tasks_add", "tasks_update", "tasks_move",
-		"tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_get", "tasks_group_review",
+		"tasks_rm", "tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_get", "tasks_group_review",
 		"tasks_group_close", "tasks_index", "tasks_check",
 	}
 	got := make([]string, len(result.Tools))
@@ -458,6 +458,80 @@ func TestTasksMove(t *testing.T) {
 	}
 	if msg := c.toolFails("tasks_move", map[string]any{"id": "b-todo"}); !strings.Contains(msg, "group is required") {
 		t.Errorf("missing group error = %q", msg)
+	}
+}
+
+func TestTasksRm(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	// The reply is the object `atm rm --json` prints, and the file is gone.
+	var result struct {
+		ID      string `json:"id"`
+		Deleted bool   `json:"deleted"`
+	}
+	c.toolJSON("tasks_rm", map[string]any{"id": "b-todo"}, &result)
+	if result.ID != "b-todo" || !result.Deleted {
+		t.Errorf("result = %+v, want the deleted id", result)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "phase-one", "b-todo.md")); !os.IsNotExist(err) {
+		t.Errorf("file still on disk: %v", err)
+	}
+
+	// The group index was refreshed by the delete: its table no longer lists the task.
+	data, err := os.ReadFile(filepath.Join(dir, "phase-one", "index.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "| b-todo |") {
+		t.Errorf("index still lists the deleted task:\n%s", data)
+	}
+}
+
+func TestTasksRmRefuses(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	// A task another one depends on is refused while force is false.
+	s := load(t, dir)
+	waiting := &store.Task{
+		ID:       "c-waiting",
+		Title:    "Waiting task",
+		Status:   store.StatusTodo,
+		Priority: 2,
+		Group:    "phase-one",
+		Deps:     []string{"a-done"},
+	}
+	waiting.Created, waiting.Updated = fixedNow, fixedNow
+	if err := s.AddTask(waiting); err != nil {
+		t.Fatal(err)
+	}
+	refreshAll(t, dir)
+
+	before := snapshot(t, dir)
+	if msg := c.toolFails("tasks_rm", map[string]any{"id": "a-done"}); !strings.Contains(msg, "c-waiting") {
+		t.Errorf("dependency refusal = %q, want it to name the dependent task", msg)
+	}
+	if msg := c.toolFails("tasks_rm", map[string]any{"id": "ghost"}); msg != `no task with id "ghost"` {
+		t.Errorf("unknown id error = %q", msg)
+	}
+	if msg := c.toolFails("tasks_rm", map[string]any{}); msg != "id is empty" {
+		t.Errorf("empty id error = %q", msg)
+	}
+	if after := snapshot(t, dir); after != before {
+		t.Errorf("a refused rm changed the store:\nbefore %s\nafter  %s", before, after)
+	}
+
+	// force deletes the dependency anyway.
+	var result struct {
+		Deleted bool `json:"deleted"`
+	}
+	c.toolJSON("tasks_rm", map[string]any{"id": "a-done", "force": true}, &result)
+	if !result.Deleted {
+		t.Errorf("result = %+v, want a delete", result)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "phase-one", "a-done.md")); !os.IsNotExist(err) {
+		t.Errorf("file still on disk after force: %v", err)
 	}
 }
 

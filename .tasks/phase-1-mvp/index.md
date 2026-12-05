@@ -71,7 +71,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | mcp-server | MCP server over the store | done |
 | phase-1-exit-review | Exit review — phase 1 against its spec | todo |
 | readme | README front page | todo |
-| refusal-wording-names-a-flag-the-tools-do-not-have | Refusal wording names a flag the tools do not have | doing |
+| refusal-wording-names-a-flag-the-tools-do-not-have | Refusal wording names a flag the tools do not have | done |
 | repo-bootstrap | Docs routing and Go skeleton | done |
 | store-layout | Store resolution, group indexes and loading | done |
 | task-format | Task model, frontmatter and slugs | done |

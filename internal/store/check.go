@@ -198,6 +198,10 @@ func (s *Store) checkBlocks() []Finding {
 // review. The project root is exempt, and a group with no tasks is silent.
 func (s *Store) checkGroups() []Finding {
 	var out []Finding
+	ready := make(map[*Group]bool)
+	for _, g := range s.GroupsReadyForReview() {
+		ready[g] = true
+	}
 	for _, g := range s.Groups {
 		switch g.Status {
 		case GroupDone:
@@ -207,7 +211,7 @@ func (s *Store) checkGroups() []Finding {
 		case GroupDropped:
 			continue
 		default:
-			if tasks := s.TasksIn(g.Dir); len(tasks) > 0 && !hasOpenTask(tasks) {
+			if ready[g] {
 				out = append(out, Finding{Path: g.Path, Msg: "no open tasks; ready for review or close"})
 			}
 		}
@@ -216,9 +220,9 @@ func (s *Store) checkGroups() []Finding {
 }
 
 // CloseBlockers returns the reasons the group cannot be closed, in the order they are checked:
-// open tasks, then the exit review, then unchecked exit criteria. An empty result means the
-// group is closeable. `group close` and the group rules of Check share it, so the two can never
-// disagree.
+// open tasks, then the exit review, then the exit criteria (a missing section is a blocker of its
+// own, because a review has to verify something). An empty result means the group is closeable.
+// `group close` and the group rules of Check share it, so the two can never disagree.
 func (s *Store) CloseBlockers(g *Group) []string {
 	var out []string
 	var open []string
@@ -237,8 +241,14 @@ func (s *Store) CloseBlockers(g *Group) []string {
 	case review.Status != StatusDone:
 		out = append(out, fmt.Sprintf("newest exit review %s is %s", review.ID, review.Status))
 	}
-	if n := uncheckedCriteria(g.Body); n > 0 {
-		out = append(out, fmt.Sprintf("%d %s unchecked", n, plural(n, "exit criterion", "exit criteria")))
+	criteria, unchecked, found := criteriaSection(g.Body)
+	switch {
+	case !found:
+		out = append(out, "no exit criteria; nothing to verify")
+	case unchecked > 0:
+		out = append(out, fmt.Sprintf("%d %s unchecked", unchecked, plural(unchecked, "exit criterion", "exit criteria")))
+	case len(criteria) == 0:
+		out = append(out, "no exit criteria; nothing to verify")
 	}
 	return out
 }
@@ -268,7 +278,7 @@ func (s *Store) newestExitReview(g *Group) *Task {
 	var newest *Task
 	highest := 0
 	for _, t := range s.TasksIn(g.Dir) {
-		n, ok := exitReviewNumber(t.ID, g.Name)
+		n, ok := exitReviewNumber(t.ID, g.Dir)
 		if ok && n > highest {
 			newest, highest = t, n
 		}
@@ -276,13 +286,11 @@ func (s *Store) newestExitReview(g *Group) *Task {
 	return newest
 }
 
-// exitReviewNumber reports whether id names an exit review of group and which one: the plain
-// "<group>-exit-review" is the first, "<group>-exit-review-N" the N-th.
-func exitReviewNumber(id, group string) (int, bool) {
-	prefix := group + "-exit-review"
-	if group == "" {
-		prefix = "exit-review"
-	}
+// exitReviewNumber reports whether id names an exit review of the group in dir and which one:
+// the plain "<group>-exit-review" is the first, "<group>-exit-review-N" the N-th. The prefix is
+// the group's directory, so nested groups cannot share review ids.
+func exitReviewNumber(id, dir string) (int, bool) {
+	prefix := exitReviewPrefix(dir)
 	if id == prefix {
 		return 1, true
 	}
@@ -297,12 +305,12 @@ func exitReviewNumber(id, group string) (int, bool) {
 	return n, true
 }
 
-// uncheckedCriteria counts the unchecked boxes under the "## Exit criteria" heading, matched
-// case-insensitively. The section ends at the next level-1 or level-2 heading, and boxes in a
-// fenced code block do not count. A group without the heading has no criteria, and none
-// unchecked.
-func uncheckedCriteria(body string) int {
-	in, fence, unchecked := false, "", 0
+// criteriaSection scans the "## Exit criteria" heading, matched case-insensitively, once: the text
+// of every checkbox below it, how many are unchecked, and whether the heading is there at all.
+// The section ends at the next level-1 or level-2 heading, and boxes in a fenced code block do not
+// count.
+func criteriaSection(body string) (criteria []string, unchecked int, found bool) {
+	in, fence := false, ""
 	for _, line := range strings.Split(lfBody(body), "\n") {
 		trimmed := strings.TrimSpace(line)
 		if fence != "" {
@@ -321,7 +329,7 @@ func uncheckedCriteria(body string) int {
 		}
 		if level, text, ok := heading(trimmed); ok {
 			if level == 2 && strings.EqualFold(text, "Exit criteria") {
-				in = true
+				in, found = true, true
 				continue
 			}
 			if in && level <= 2 {
@@ -329,10 +337,23 @@ func uncheckedCriteria(body string) int {
 			}
 			continue
 		}
-		if in && isUncheckedBox(trimmed) {
-			unchecked++
+		if !in {
+			continue
+		}
+		if text, checked, ok := boxText(trimmed); ok {
+			criteria = append(criteria, text)
+			if !checked {
+				unchecked++
+			}
 		}
 	}
+	return criteria, unchecked, found
+}
+
+// uncheckedCriteria counts the unchecked boxes of the Exit criteria section; a body without the
+// section has none unchecked.
+func uncheckedCriteria(body string) int {
+	_, unchecked, _ := criteriaSection(body)
 	return unchecked
 }
 
@@ -347,7 +368,17 @@ func heading(line string) (level int, text string, ok bool) {
 	return level, strings.TrimSpace(line[level:]), true
 }
 
-// isUncheckedBox reports whether line is a task-list item without its check mark.
-func isUncheckedBox(line string) bool {
-	return strings.HasPrefix(line, "- [ ]") || strings.HasPrefix(line, "* [ ]") || strings.HasPrefix(line, "+ [ ]")
+// boxText reads a task-list item: its text after the mark, whether it is checked, and whether the
+// line is one. `- [x]` and `- [X]` are the same checked box.
+func boxText(line string) (text string, checked, ok bool) {
+	if len(line) < 5 || !strings.ContainsRune("-*+", rune(line[0])) || line[1] != ' ' || line[2] != '[' || line[4] != ']' {
+		return "", false, false
+	}
+	switch line[3] {
+	case ' ':
+		return strings.TrimSpace(line[5:]), false, true
+	case 'x', 'X':
+		return strings.TrimSpace(line[5:]), true, true
+	}
+	return "", false, false
 }

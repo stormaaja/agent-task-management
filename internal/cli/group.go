@@ -8,11 +8,10 @@ import (
 	"github.com/stormaaja/agent-task-management/internal/store"
 )
 
-// group dispatches the group subcommands: new, list, show. Review and close arrive with the
-// group-exit task.
+// group dispatches the group subcommands: new, list, show, review, close.
 func (c *command) group(args []string) error {
 	if len(args) == 0 {
-		return failf(ExitUsage, "usage: atm group new|list|show ...; run atm help")
+		return failf(ExitUsage, "usage: atm group new|list|show|review|close ...; run atm help")
 	}
 	switch args[0] {
 	case "new":
@@ -21,6 +20,10 @@ func (c *command) group(args []string) error {
 		return c.groupList(args[1:])
 	case "show":
 		return c.groupShow(args[1:])
+	case "review":
+		return c.groupReview(args[1:])
+	case "close":
+		return c.groupClose(args[1:])
 	}
 	return failf(ExitUsage, "unknown group command %q; run atm help", args[0])
 }
@@ -111,6 +114,56 @@ func (c *command) groupList(args []string) error {
 		}
 	}
 	return nil
+}
+
+// groupReview creates the group's next exit-review task, the review that has to pass before the
+// group can close.
+func (c *command) groupReview(args []string) error {
+	positional, err := parseFlags(args, map[string]flagDef{})
+	if err != nil {
+		return err
+	}
+	if len(positional) != 1 {
+		return failf(ExitUsage, "usage: atm group review NAME")
+	}
+	s, err := c.load()
+	if err != nil {
+		return err
+	}
+	task, err := s.ReviewGroup(positional[0], c.now())
+	if err != nil {
+		return storeError(err)
+	}
+	if c.global.json {
+		return c.writeJSON(store.NewTaskJSON(task, true))
+	}
+	_, err = fmt.Fprintf(c.out, "created %s (%s)\n", task.ID, c.displayPath(task.Path))
+	return err
+}
+
+// groupClose marks the group done, or refuses and names every reason. The store owns the rules;
+// this only reports which group closed.
+func (c *command) groupClose(args []string) error {
+	positional, err := parseFlags(args, map[string]flagDef{})
+	if err != nil {
+		return err
+	}
+	if len(positional) != 1 {
+		return failf(ExitUsage, "usage: atm group close NAME")
+	}
+	s, err := c.load()
+	if err != nil {
+		return err
+	}
+	g, err := s.CloseGroup(positional[0], c.now())
+	if err != nil {
+		return storeError(err)
+	}
+	if c.global.json {
+		return c.writeJSON(store.NewGroupJSON(s, g, true))
+	}
+	_, err = fmt.Fprintf(c.out, "closed %s (%s)\n", g.Dir, c.displayPath(g.Path))
+	return err
 }
 
 // groupShow prints the group's index file: the spec is the file, byte for byte.

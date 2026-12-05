@@ -408,24 +408,28 @@ updated: 2026-12-04T11:50:01Z
 ` + body
 }
 
-func TestUncheckedCriteria(t *testing.T) {
+func TestCriteriaSection(t *testing.T) {
 	tests := []struct {
-		name string
-		body string
-		want int
+		name        string
+		body        string
+		want        int
+		wantFound   bool
+		wantCriteri int
 	}{
-		{"none", "# Group\n", 0},
-		{"all checked", "## Exit criteria\n\n- [x] one\n- [X] two\n", 0},
-		{"one open", "## Exit criteria\n\n- [ ] one\n- [x] two\n", 1},
-		{"case insensitive heading", "## exit CRITERIA\n\n- [ ] one\n", 1},
-		{"other prose ignored", "## Goal\n\n- [ ] not a criterion\n", 0},
-		{"section ends at a heading", "## Exit criteria\n\n- [ ] one\n\n## Tasks\n\n- [ ] not a criterion\n", 1},
-		{"fenced code ignored", "## Exit criteria\n\n```\n- [ ] inside a fence\n```\n\n- [ ] outside\n", 1},
+		{"none", "# Group\n", 0, false, 0},
+		{"all checked", "## Exit criteria\n\n- [x] one\n- [X] two\n", 0, true, 2},
+		{"one open", "## Exit criteria\n\n- [ ] one\n- [x] two\n", 1, true, 2},
+		{"case insensitive heading", "## exit CRITERIA\n\n- [ ] one\n", 1, true, 1},
+		{"other prose ignored", "## Goal\n\n- [ ] not a criterion\n", 0, false, 0},
+		{"section ends at a heading", "## Exit criteria\n\n- [ ] one\n\n## Tasks\n\n- [ ] not a criterion\n", 1, true, 1},
+		{"fenced code ignored", "## Exit criteria\n\n```\n- [ ] inside a fence\n```\n\n- [ ] outside\n", 1, true, 1},
+		{"empty section", "## Exit criteria\n\n## Tasks\n", 0, true, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := uncheckedCriteria(tt.body); got != tt.want {
-				t.Errorf("uncheckedCriteria = %d, want %d", got, tt.want)
+			criteria, unchecked, found := criteriaSection(tt.body)
+			if unchecked != tt.want || found != tt.wantFound || len(criteria) != tt.wantCriteri {
+				t.Errorf("criteriaSection = %v/%d/%v, want %d/%d/%v", criteria, unchecked, found, tt.wantCriteri, tt.want, tt.wantFound)
 			}
 		})
 	}

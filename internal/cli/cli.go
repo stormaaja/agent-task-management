@@ -300,6 +300,8 @@ group new NAME --kind K [--title T] [--parent G] [--order N]
                                 Create a group
 group list                      List groups with task counts
 group show NAME                 Print a group's index
+group review NAME               Review the group against its exit criteria
+group close NAME                Close the group, if its review and criteria allow
 check                           Validate the store; exit 4 on findings
 mcp                             Serve MCP on stdin/stdout
 version                         Print the version

@@ -135,7 +135,8 @@ newest review stays the gate until it records a green verdict.
 8. Group directory names are slugs.
 
 9. A group with `status: done` must have every task `done` or `dropped`, a `done` exit-review
-   task, and no unchecked exit criteria. Each violated condition is its own finding.
+   task, an `## Exit criteria` section with at least one box and no unchecked box. Each violated
+   condition is its own finding.
 10. A group that is not `done` and has at least one task but none `todo`, `doing` or `blocked` is
     reported as ready for review or close.
 

@@ -159,8 +159,9 @@ Goal, scope, out of scope, acceptance criteria — written by hand.
 The project root index uses `kind: project` and its H1 is the project title. The spec prose is
 yours; the tool only touches the managed blocks.
 
-`## Exit criteria` is the one heading with a meaning: `group close` requires every checkbox
-below it to be checked. The heading is matched case-insensitively; any other prose is ignored.
+`## Exit criteria` is the one heading with a meaning: `group close` requires the section to hold
+at least one checkbox and every checkbox below it to be checked. The heading is matched
+case-insensitively; any other prose is ignored.
 
 ### 4.3 Statuses
 
@@ -274,22 +275,26 @@ created phase-1-mvp-exit-review (.tasks/phase-1-mvp/phase-1-mvp-exit-review.md)
 $ atm show phase-1-mvp-exit-review    # work through the criteria
 
 $ atm group close phase-1-mvp
-error: 2 exit criteria unchecked; 1 task open (cli-writes)
+error: 1 task open (cli-writes); 2 exit criteria unchecked
 
 $ atm group close phase-1-mvp
 closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 ```
 
 - `group review` creates `NAME-exit-review` with `deps` on every other task in the group; the
-  next one is `NAME-exit-review-2`, and so on. It refuses while an exit-review task is open.
+  next one is `NAME-exit-review-2`, and so on. It refuses while an exit-review task is open. The
+  task's body carries the criteria as copied when it was created (the index stays authoritative),
+  a findings table and the verdict rule.
 - The review task verifies each exit criterion against the implementation, records evidence and
   a `GREEN` or `BLOCKED` verdict in its body, and creates follow-up tasks for anything that
   failed. It does not fix code itself.
 - When the review found gaps, it queues the next review after creating the fix tasks; that
   review depends on them, so it cannot run early.
 - `group close` refuses unless every task is `done` or `dropped`, the newest exit-review task is
-  `done` and every checkbox under `## Exit criteria` is checked. On success it sets
-  `status: done` and refreshes the parent index.
+  `done`, the index has an `## Exit criteria` section and every checkbox under it is checked. A
+  group with no criteria has nothing to verify and cannot close. On success it sets
+  `status: done` and refreshes the parent index. Every reason a close refused is on the one
+  `error:` line, separated by `; `, in the order open tasks, exit review, criteria.
 - `check` applies the same rules in reverse: a group marked `done` that does not satisfy them is
   a finding, and a group with no open tasks that is not yet `done` is reported as ready for
   review or close. A hand-edited status therefore cannot slip through the gate.

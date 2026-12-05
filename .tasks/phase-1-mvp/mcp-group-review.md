@@ -6,13 +6,14 @@ priority: 2
 tags: [mcp]
 deps: [group-exit]
 created: 2026-12-05T08:29:56Z
-updated: 2026-12-05T08:53:07Z
+updated: 2026-12-05T10:17:17Z
 ---
 
 ## Context
 
-The exit review is the first half of R11; the only group tool that writes is `tasks_group_add`,
-so an agent has to fall back to a shell command to open one.
+The exit review is the first half of R11; only `tasks_group_add` and `tasks_group_close` write
+in the group tool set, and neither opens a review, so an agent has to fall back to a shell
+command to open one.
 
 ## Acceptance
 

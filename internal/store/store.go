@@ -75,8 +75,15 @@ func Load(dir string) (*Store, error) {
 		return nil, fmt.Errorf("store: %w", walkErr)
 	}
 
-	sort.SliceStable(s.Groups, func(i, j int) bool {
-		a, b := s.Groups[i], s.Groups[j]
+	sortGroups(s.Groups)
+	sort.SliceStable(s.Tasks, func(i, j int) bool { return s.Tasks[i].ID < s.Tasks[j].ID })
+	return s, nil
+}
+
+// sortGroups keeps groups in the order Load produces: order, then name, then directory.
+func sortGroups(groups []*Group) {
+	sort.SliceStable(groups, func(i, j int) bool {
+		a, b := groups[i], groups[j]
 		if a.Order != b.Order {
 			return a.Order < b.Order
 		}
@@ -85,8 +92,6 @@ func Load(dir string) (*Store, error) {
 		}
 		return a.Dir < b.Dir
 	})
-	sort.SliceStable(s.Tasks, func(i, j int) bool { return s.Tasks[i].ID < s.Tasks[j].ID })
-	return s, nil
 }
 
 // loadIndex parses one index.md and files it as the root or as a group.

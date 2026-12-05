@@ -54,7 +54,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | cli-reads | CLI reads — show, list, search, next | done |
 | cli-writes | CLI writes — new, update, move, rm | done |
 | dogfood | Dogfood — run the phase with atm | todo |
-| group-commands | Group commands — new, list, show | todo |
+| group-commands | Group commands — new, list, show | doing |
 | group-exit | Group exit review and close | todo |
 | index-refresh | Managed block rendering and refresh | done |
 | line-endings | Line endings survive a rewrite | done |

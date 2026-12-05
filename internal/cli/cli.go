@@ -120,6 +120,8 @@ func (c *command) dispatch(name string, args []string) error {
 		return c.move(args)
 	case "rm":
 		return c.rm(args)
+	case "group":
+		return c.group(args)
 	case "check":
 		return c.check(args)
 	case "version":
@@ -291,6 +293,10 @@ move ID --group G               Move a task to another group
 rm ID [--force]                 Delete a task
 next [--group G] [--tag t]... [--limit N] [--full]
                                 Ready tasks: todo, every dep done
+group new NAME --kind K [--title T] [--parent G] [--order N]
+                                Create a group
+group list                      List groups with task counts
+group show NAME                 Print a group's index
 check                           Validate the store; exit 4 on findings
 version                         Print the version
 help [COMMAND]                  Print this text`

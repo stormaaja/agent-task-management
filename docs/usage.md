@@ -248,6 +248,21 @@ $ atm next
 phase-1-mvp: no open tasks — run atm group review phase-1-mvp
 ```
 
+`group new` writes the index skeleton — frontmatter, an H1 from `--title` or the name, and empty
+`atm:tasks` / `atm:groups` blocks — then refreshes its parent's table. `group list` prints one
+line per group, sorted by `order` then name, as `dir  kind  status  tasks  done` (the directory,
+so two nested groups with the same name stay apart); `group show NAME` prints the index file
+byte for byte.
+
+```console
+$ atm group new phase-2-import --kind phase --order 2 --title "Phase 2 — Import"
+created phase-2-import (.tasks/phase-2-import/index.md)
+
+$ atm group list
+phase-1-mvp  phase  planned  16  8
+phase-2-import  phase  planned  0  0
+```
+
 ### 5.3 Group exit
 
 A group is closed in two steps, and the second step is a check, not a formality.
@@ -330,7 +345,26 @@ tasks without the body unless `--full` is given, and `move` prints the moved tas
 ```
 
 `rm` prints `{"id": "...", "deleted": true}`; `init` prints `{"dir": "..."}`; `check`
-prints `{"findings": [...], "tasks": n, "groups": n}`.
+prints `{"findings": [...], "tasks": n, "groups": n}`. A group prints as its own object, with
+the task counts, and `group new` and `group show` include the body while `group list` prints an
+array without it:
+
+```json
+{
+  "name": "phase-1-mvp",
+  "dir": "phase-1-mvp",
+  "title": "Phase 1 — MVP",
+  "kind": "phase",
+  "status": "planned",
+  "order": 1,
+  "tasks": 16,
+  "done": 7,
+  "path": "/repo/.tasks/phase-1-mvp/index.md",
+  "created": "2026-12-04T14:00:00Z",
+  "updated": "2026-12-04T14:00:00Z",
+  "body": "\n# Phase 1 — MVP\n..."
+}
+```
 
 ## 8. MCP server
 

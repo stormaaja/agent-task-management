@@ -59,7 +59,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | index-refresh | Managed block rendering and refresh | done |
 | line-endings | Line endings survive a rewrite | done |
 | mcp-docs | MCP configuration and pi skill | todo |
-| mcp-server | MCP server over the store | doing |
+| mcp-server | MCP server over the store | done |
 | phase-1-exit-review | Exit review — phase 1 against its spec | todo |
 | readme | README front page | todo |
 | repo-bootstrap | Docs routing and Go skeleton | done |

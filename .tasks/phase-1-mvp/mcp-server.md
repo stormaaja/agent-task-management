@@ -1,12 +1,12 @@
 ---
 id: mcp-server
 title: MCP server over the store
-status: doing
+status: done
 priority: 1
 tags: [mcp]
 deps: [cli-writes, group-commands]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-05T06:37:14Z
+updated: 2026-12-05T06:38:11Z
 ---
 
 ## Context
@@ -55,3 +55,5 @@ The tests drive the server through an in-process client over pipes: one request 
 response line out, so the protocol and the tools are tested together. A read-only test snapshots
 every file with its content and modification time before and after the read tools, which is what
 "never writes" means.
+
+Landed in bd9aeb9.

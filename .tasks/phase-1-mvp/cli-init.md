@@ -1,12 +1,12 @@
 ---
 id: cli-init
 title: CLI init — create the store skeleton
-status: todo
+status: doing
 priority: 2
 tags: [cli]
 deps: []
 created: 2026-12-05T07:44:50Z
-updated: 2026-12-05T07:44:50Z
+updated: 2026-12-05T15:08:33Z
 ---
 
 ## Context

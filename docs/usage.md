@@ -183,7 +183,7 @@ atm [--dir PATH] [--json] <command> [flags] [args]
 
 | Command | What it does |
 | ------- | ------------ |
-| `init` | Create `.tasks/index.md`; error if it exists |
+| `init [TITLE] [--title T]` | Create `.tasks/index.md`, titled by `TITLE`, `--title` or the store directory's name (`.tasks` takes the name of the directory holding it); error if it exists |
 | `new TITLE [--group G] [--id ID] [--priority N] [--tag t]... [--dep ID]... [--body -|--body-file PATH]` | Create a task in `G` (default: the only group, or the root) |
 | `show ID` | Print a task |
 | `list [--group G] [--status S]... [--tag t]... [--priority N] [--full]` | List tasks, sorted by group order then id |
@@ -362,7 +362,7 @@ tasks without the body unless `--full` is given, and `move` prints the moved tas
 }
 ```
 
-`rm` prints `{"id": "...", "deleted": true}`; `init` prints `{"dir": "..."}`; `check`
+`rm` prints `{"id": "...", "deleted": true}`; `check`
 prints `{"findings": [...], "tasks": n, "groups": n}`. `index` prints an array in the order it
 refreshed them, with `group` empty for the project root and `written` false for an index that was
 already current:
@@ -377,9 +377,9 @@ already current:
 ]
 ```
 
-A group prints as its own object, with
-the task counts, and `group new` and `group show` include the body while `group list` prints an
-array without it:
+`init` prints the new project group in the shape below, with its body. A group prints as its
+own object, with the task counts, and `group new` and `group show` include the body while
+`group list` prints an array without it:
 
 ```json
 {

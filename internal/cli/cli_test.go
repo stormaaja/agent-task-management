@@ -163,7 +163,7 @@ func TestRunHelp(t *testing.T) {
 	if code != cli.ExitOK {
 		t.Fatalf("code = %d, want %d", code, cli.ExitOK)
 	}
-	for _, want := range []string{"usage: atm", "show ID", "list ", "search ", "next ", "version"} {
+	for _, want := range []string{"usage: atm", "init [TITLE]", "show ID", "list ", "search ", "next ", "version"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("help output does not mention %q:\n%s", want, stdout)
 		}

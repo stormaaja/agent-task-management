@@ -105,6 +105,8 @@ func run(args []string, env Env, stdout, stderr io.Writer) error {
 
 func (c *command) dispatch(name string, args []string) error {
 	switch name {
+	case "init":
+		return c.init(args)
 	case "show":
 		return c.show(args)
 	case "list":
@@ -283,7 +285,9 @@ Filters for list and search (next takes --group and --tag):
 
 // helpCommands lists the implemented commands, one per line: the same text `atm help COMMAND`
 // prints.
-const helpCommands = `new TITLE [--group G] [--id ID] [--priority N] [--tag t]... [--dep ID]... [--body -]
+const helpCommands = `init [TITLE] [--title T]
+                                Create .tasks/index.md; error if it exists
+new TITLE [--group G] [--id ID] [--priority N] [--tag t]... [--dep ID]... [--body -]
                                 Create a task
 show ID                         Print a task
 list [filters] [--priority N] [--full]

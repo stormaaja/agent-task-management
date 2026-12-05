@@ -52,7 +52,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | --- | --- | --- |
 | check-command | check validates the store | done |
 | cli-index | CLI index — refresh the managed blocks | done |
-| cli-init | CLI init — create the store skeleton | todo |
+| cli-init | CLI init — create the store skeleton | doing |
 | cli-reads | CLI reads — show, list, search, next | done |
 | cli-writes | CLI writes — new, update, move, rm | done |
 | dogfood | Dogfood — run the phase with atm | todo |

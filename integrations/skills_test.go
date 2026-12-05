@@ -90,8 +90,9 @@ func TestPiMCPConfig(t *testing.T) {
 	}
 	var cfg struct {
 		Servers map[string]struct {
-			Command string   `json:"command"`
-			Args    []string `json:"args"`
+			Command  string   `json:"command"`
+			Args     []string `json:"args"`
+			Exposure string   `json:"exposure"`
 		} `json:"mcpServers"`
 	}
 	if err := json.Unmarshal(data, &cfg); err != nil {
@@ -103,5 +104,10 @@ func TestPiMCPConfig(t *testing.T) {
 	}
 	if atm.Command != "atm" || strings.Join(atm.Args, " ") != "mcp" {
 		t.Errorf("atm server = %q %v, want atm mcp", atm.Command, atm.Args)
+	}
+	// A project entry replaces the user-level entry of the same name, so the
+	// server would fall back to codemode exposure without this field.
+	if atm.Exposure != "direct" {
+		t.Errorf("atm exposure = %q, want direct", atm.Exposure)
 	}
 }

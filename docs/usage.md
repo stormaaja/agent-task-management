@@ -441,11 +441,16 @@ Add the server to `~/.pi/agent/mcp.json` (all projects) or `.pi/mcp.json` (this 
   "mcpServers": {
     "atm": {
       "command": "atm",
-      "args": ["mcp"]
+      "args": ["mcp"],
+      "exposure": "direct"
     }
   }
 }
 ```
+
+`exposure: direct` declares the tools to the model. A project entry replaces a user-level entry
+of the same name, so if `~/.pi/agent/mcp.json` already defines `atm`, this file must repeat the
+exposure or the server falls back to codemode, whose tools only scripts can reach.
 
 Check it with `pi mcp list` or `/mcp` inside pi. If the client does not start the server in the
 repository, use an absolute `--dir`.

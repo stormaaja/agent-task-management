@@ -2,7 +2,8 @@
   "mcpServers": {
     "atm": {
       "command": "atm",
-      "args": ["mcp"]
+      "args": ["mcp"],
+      "exposure": "direct"
     }
   }
 }

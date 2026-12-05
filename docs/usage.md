@@ -300,7 +300,11 @@ closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 - Refreshing keeps every byte outside the markers and the file's own line endings (LF or CRLF),
   and an index whose blocks are already current is not rewritten.
 - `atm index` rewrites the blocks explicitly; `atm check` reports missing or stale blocks and
-  exits `4`.
+  exits `4`. A stale block is stale even when only the row order differs.
+- `atm check` reads the whole store whatever the working directory, prints one finding per line
+  as `path: reason` sorted by path, and exits `4` without an `error:` line when there is one.
+  The group rules of §5.3 are part of it: a group that is `done` has to satisfy them, and a
+  group with no open task that is neither `done` nor `dropped` is reported as ready for review.
 - Content inside the markers is generated. Edits there are overwritten.
 
 ## 7. JSON output

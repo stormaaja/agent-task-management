@@ -44,6 +44,10 @@ func Run(args []string, env Env, stdout, stderr io.Writer) int {
 	if err == nil {
 		return ExitOK
 	}
+	var se *silentExit
+	if errors.As(err, &se) {
+		return se.code
+	}
 	code := ExitError
 	var ce *cmdError
 	if errors.As(err, &ce) {
@@ -52,6 +56,12 @@ func Run(args []string, env Env, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stderr, "error: %v\n", err)
 	return code
 }
+
+// silentExit is an exit code the command has already reported in its output: Run returns the
+// code without printing an error line. `check` uses it for a store with findings.
+type silentExit struct{ code int }
+
+func (e *silentExit) Error() string { return fmt.Sprintf("exit %d", e.code) }
 
 // cmdError carries the exit code a failure maps to.
 type cmdError struct {
@@ -110,6 +120,8 @@ func (c *command) dispatch(name string, args []string) error {
 		return c.move(args)
 	case "rm":
 		return c.rm(args)
+	case "check":
+		return c.check(args)
 	case "version":
 		if len(args) > 0 {
 			return failf(ExitUsage, "version takes no arguments")
@@ -194,12 +206,22 @@ func parseFlags(args []string, defs map[string]flagDef) ([]string, error) {
 	return positional, nil
 }
 
+// storeDir resolves the .tasks directory. A store that cannot be resolved is an exit-4
+// failure, like every other store problem.
+func (c *command) storeDir() (string, error) {
+	dir, err := store.Resolve(store.Env{Dir: c.global.dir, EnvDir: c.env.EnvDir, WorkDir: c.env.WorkDir})
+	if err != nil {
+		return "", &cmdError{code: ExitInvalidStore, err: err}
+	}
+	return dir, nil
+}
+
 // load resolves and reads the store. A store that is missing or holds an unparsable file is an
 // exit-4 failure, never a silently shorter list.
 func (c *command) load() (*store.Store, error) {
-	dir, err := store.Resolve(store.Env{Dir: c.global.dir, EnvDir: c.env.EnvDir, WorkDir: c.env.WorkDir})
+	dir, err := c.storeDir()
 	if err != nil {
-		return nil, &cmdError{code: ExitInvalidStore, err: err}
+		return nil, err
 	}
 	s, err := store.Load(dir)
 	if err != nil {
@@ -269,6 +291,7 @@ move ID --group G               Move a task to another group
 rm ID [--force]                 Delete a task
 next [--group G] [--tag t]... [--limit N] [--full]
                                 Ready tasks: todo, every dep done
+check                           Validate the store; exit 4 on findings
 version                         Print the version
 help [COMMAND]                  Print this text`
 

@@ -51,12 +51,13 @@ After this phase, the remaining phases are created and tracked with the tool its
 | id | title | status |
 | --- | --- | --- |
 | check-command | check validates the store | done |
+| cli-index | CLI index — refresh the managed blocks | todo |
 | cli-init | CLI init — create the store skeleton | todo |
 | cli-reads | CLI reads — show, list, search, next | done |
 | cli-writes | CLI writes — new, update, move, rm | done |
 | dogfood | Dogfood — run the phase with atm | todo |
 | group-commands | Group commands — new, list, show | done |
-| group-exit | Group exit review and close | doing |
+| group-exit | Group exit review and close | done |
 | index-refresh | Managed block rendering and refresh | done |
 | line-endings | Line endings survive a rewrite | done |
 | mcp-docs | MCP configuration and pi skill | done |

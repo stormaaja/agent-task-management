@@ -1,12 +1,12 @@
 ---
 id: group-exit
 title: Group exit review and close
-status: doing
+status: done
 priority: 2
 tags: [cli, store]
 deps: [group-commands, cli-writes]
 created: 2026-12-04T13:40:00Z
-updated: 2026-12-05T07:39:11Z
+updated: 2026-12-05T07:53:12Z
 ---
 
 ## Context
@@ -55,3 +55,5 @@ something to pick up instead of prose to remember.
   `criteriaSection` directly.
 - `group review` refuses on a `done` or `dropped` group: reopen it by editing the status first,
   so a review never creates a task a closed group cannot account for.
+
+Landed in 520783a.

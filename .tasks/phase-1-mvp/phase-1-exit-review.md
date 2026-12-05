@@ -4,9 +4,9 @@ title: Exit review — phase 1 against its spec
 status: todo
 priority: 1
 tags: [dogfood, review]
-deps: [check-command, cli-reads, cli-writes, dogfood, group-commands, group-exit, index-refresh, mcp-docs, mcp-server, readme, repo-bootstrap, store-layout, task-format, cli-init]
+deps: [check-command, cli-reads, cli-writes, dogfood, group-commands, group-exit, index-refresh, mcp-docs, mcp-server, readme, repo-bootstrap, store-layout, task-format, cli-init, cli-index]
 created: 2026-12-04T13:40:00Z
-updated: 2026-12-05T07:44:55Z
+updated: 2026-12-05T07:53:28Z
 ---
 
 ## Context

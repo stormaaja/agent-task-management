@@ -1,0 +1,183 @@
+package store
+
+import (
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// queryTask is one task file with every field the query tests vary.
+func queryTask(id, status string, priority int, tags, deps []string) string {
+	return fmt.Sprintf(`---
+id: %s
+title: Task %s
+status: %s
+priority: %d
+tags: [%s]
+deps: [%s]
+created: 2026-12-04T11:50:01Z
+updated: 2026-12-04T11:50:01Z
+---
+
+Body about %s.
+`, id, id, status, priority, strings.Join(tags, ", "), strings.Join(deps, ", "), id)
+}
+
+// queryStore writes a store with a root task, two groups and a nested group, and returns it
+// loaded.
+func queryStore(t *testing.T) *Store {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), ".tasks")
+	writeFile(t, filepath.Join(dir, "index.md"), checkProjectIndex)
+	writeFile(t, filepath.Join(dir, "group-a", "index.md"), checkGroupIndex)
+	writeFile(t, filepath.Join(dir, "group-a", "sub", "index.md"), checkGroupIndex)
+	writeFile(t, filepath.Join(dir, "group-b", "index.md"), checkGroupIndex)
+
+	writeFile(t, filepath.Join(dir, "r-root.md"), queryTask("r-root", "todo", 2, nil, nil))
+	writeFile(t, filepath.Join(dir, "group-a", "a1.md"), queryTask("a1", "done", 2, []string{"store"}, nil))
+	writeFile(t, filepath.Join(dir, "group-a", "a2.md"), queryTask("a2", "todo", 3, []string{"cli"}, []string{"a1"}))
+	writeFile(t, filepath.Join(dir, "group-a", "a3.md"), queryTask("a3", "blocked", 1, []string{"mcp"}, nil))
+	writeFile(t, filepath.Join(dir, "group-a", "sub", "s1.md"), queryTask("s1", "todo", 1, nil, nil))
+	writeFile(t, filepath.Join(dir, "group-b", "b1.md"), queryTask("b1", "todo", 1, []string{"store"}, nil))
+	return mustLoad(t, dir)
+}
+
+// ids renders the task ids of a result list.
+func ids(tasks []*Task) []string {
+	out := make([]string, len(tasks))
+	for i, t := range tasks {
+		out[i] = t.ID
+	}
+	return out
+}
+
+func TestQueryOrder(t *testing.T) {
+	s := queryStore(t)
+	want := []string{"r-root", "a1", "a2", "a3", "b1", "s1"}
+	if got := ids(s.Query(Query{})); !equalStrings(got, want) {
+		t.Errorf("Query() = %v, want %v", got, want)
+	}
+}
+
+func TestQueryFilters(t *testing.T) {
+	s := queryStore(t)
+	tests := []struct {
+		name  string
+		query Query
+		want  []string
+	}{
+		{"group", Query{Group: "group-a", ByGroup: true}, []string{"a1", "a2", "a3"}},
+		{"nested group", Query{Group: "group-a/sub", ByGroup: true}, []string{"s1"}},
+		{"root", Query{ByGroup: true}, []string{"r-root"}},
+		{"unknown group", Query{Group: "nope", ByGroup: true}, nil},
+		{"status", Query{Statuses: []Status{StatusTodo}}, []string{"r-root", "a2", "b1", "s1"}},
+		{"two statuses", Query{Statuses: []Status{StatusTodo, StatusBlocked}}, []string{"r-root", "a2", "a3", "b1", "s1"}},
+		{"tag", Query{Tags: []string{"store"}}, []string{"a1", "b1"}},
+		{"two tags", Query{Tags: []string{"store", "cli"}}, nil},
+		{"priority", Query{Priority: 1}, []string{"a3", "b1", "s1"}},
+		{"group and tag", Query{Group: "group-a", ByGroup: true, Tags: []string{"store"}}, []string{"a1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ids(s.Query(tt.query)); !equalStrings(got, tt.want) {
+				t.Errorf("Query() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSearch(t *testing.T) {
+	s := queryStore(t)
+	if got, want := ids(s.Search(Query{}, []string{"body"})), []string{"a1", "a2", "a3", "b1", "r-root", "s1"}; !equalStrings(got, want) {
+		t.Errorf("Search(body) = %v, want %v", got, want)
+	}
+	// Every keyword must match; the title hits weigh more than the body hits.
+	if got, want := ids(s.Search(Query{}, []string{"task", "a2"})), []string{"a2"}; !equalStrings(got, want) {
+		t.Errorf("Search(task a2) = %v, want %v", got, want)
+	}
+	if got := s.Search(Query{}, []string{"nothing"}); len(got) != 0 {
+		t.Errorf("Search(nothing) = %v, want none", ids(got))
+	}
+	if got, want := ids(s.Search(Query{Tags: []string{"store"}}, []string{"body"})), []string{"a1", "b1"}; !equalStrings(got, want) {
+		t.Errorf("Search(body, tag store) = %v, want %v", got, want)
+	}
+}
+
+func TestSearchRanksTitleOverBody(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".tasks")
+	writeFile(t, filepath.Join(dir, "index.md"), checkProjectIndex)
+	writeFile(t, filepath.Join(dir, "g", "index.md"), checkGroupIndex)
+	// The title hit and the body hit both carry "store", but the title weighs 5 and the body 1.
+	writeFile(t, filepath.Join(dir, "g", "body.md"), strings.Replace(queryTask("body", "todo", 2, nil, nil), "Body about body.", "Body about store.", 1))
+	writeFile(t, filepath.Join(dir, "g", "title.md"), strings.Replace(queryTask("title", "todo", 2, nil, nil), "title: Task title", "title: The store", 1))
+	s := mustLoad(t, dir)
+	sortIDs := ids(s.Search(Query{}, []string{"store"}))
+	if want := []string{"title", "body"}; !equalStrings(sortIDs, want) {
+		t.Errorf("Search(store) = %v, want %v", sortIDs, want)
+	}
+}
+
+func TestReady(t *testing.T) {
+	s := queryStore(t)
+	tests := map[string]bool{"r-root": true, "a1": false, "a2": true, "a3": false, "s1": true}
+	for id, want := range tests {
+		if got := s.Ready(s.Task(id)); got != want {
+			t.Errorf("Ready(%s) = %v, want %v", id, got, want)
+		}
+	}
+	if s.Ready(nil) {
+		t.Error("Ready(nil) = true")
+	}
+}
+
+func TestNext(t *testing.T) {
+	s := queryStore(t)
+	// a3 is blocked and a2 waits on a1 being done, so neither is ready. On priority 1, group-b
+	// sorts before group-a/sub; then r-root (priority 2) and a2 (priority 3).
+	if got, want := ids(s.Next(Query{}, 0)), []string{"b1", "s1", "r-root", "a2"}; !equalStrings(got, want) {
+		t.Errorf("Next() = %v, want %v", got, want)
+	}
+	if got, want := ids(s.Next(Query{}, 2)), []string{"b1", "s1"}; !equalStrings(got, want) {
+		t.Errorf("Next(limit 2) = %v, want %v", got, want)
+	}
+	if got, want := ids(s.Next(Query{Group: "group-b", ByGroup: true}, 0)), []string{"b1"}; !equalStrings(got, want) {
+		t.Errorf("Next(group-b) = %v, want %v", got, want)
+	}
+}
+
+func TestNextSkipsADependencyThatIsNotDone(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".tasks")
+	writeFile(t, filepath.Join(dir, "index.md"), checkProjectIndex)
+	writeFile(t, filepath.Join(dir, "g", "index.md"), checkGroupIndex)
+	writeFile(t, filepath.Join(dir, "g", "a.md"), queryTask("a", "doing", 2, nil, nil))
+	writeFile(t, filepath.Join(dir, "g", "b.md"), queryTask("b", "todo", 1, nil, []string{"a"}))
+	writeFile(t, filepath.Join(dir, "g", "c.md"), queryTask("c", "todo", 2, nil, []string{"ghost"}))
+	s := mustLoad(t, dir)
+	if got := s.Next(Query{}, 0); len(got) != 0 {
+		t.Errorf("Next() = %v, want none: a is open and c's dependency is missing", ids(got))
+	}
+}
+
+func TestGroupsReadyForReview(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".tasks")
+	writeFile(t, filepath.Join(dir, "index.md"), checkProjectIndex)
+	writeFile(t, filepath.Join(dir, "ready", "index.md"), checkGroupIndexWith("active", ""))
+	writeFile(t, filepath.Join(dir, "open", "index.md"), checkGroupIndexWith("active", ""))
+	writeFile(t, filepath.Join(dir, "empty", "index.md"), checkGroupIndexWith("active", ""))
+	writeFile(t, filepath.Join(dir, "closed", "index.md"), checkGroupIndexWith("done", ""))
+	writeFile(t, filepath.Join(dir, "ready", "a.md"), queryTask("a", "done", 2, nil, nil))
+	writeFile(t, filepath.Join(dir, "open", "b.md"), queryTask("b", "doing", 2, nil, nil))
+	writeFile(t, filepath.Join(dir, "closed", "c.md"), queryTask("c", "done", 2, nil, nil))
+	s := mustLoad(t, dir)
+
+	var got []string
+	for _, g := range s.GroupsReadyForReview() {
+		got = append(got, g.Dir)
+	}
+	sort.Strings(got)
+	if want := []string{"ready"}; !equalStrings(got, want) {
+		t.Errorf("GroupsReadyForReview() = %v, want %v", got, want)
+	}
+}

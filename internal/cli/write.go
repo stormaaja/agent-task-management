@@ -87,7 +87,7 @@ func (c *command) new(args []string) error {
 	}
 
 	if c.global.json {
-		return c.writeJSON(newTaskJSON(task, true))
+		return c.writeJSON(store.NewTaskJSON(task, true))
 	}
 	_, err = fmt.Fprintf(c.out, "created %s (%s)\n", task.ID, c.displayPath(task.Path))
 	return err
@@ -127,7 +127,7 @@ func (c *command) update(args []string) error {
 	}
 
 	if c.global.json {
-		return c.writeJSON(newTaskJSON(task, true))
+		return c.writeJSON(store.NewTaskJSON(task, true))
 	}
 	_, err = fmt.Fprintf(c.out, "updated %s (%s)\n", task.ID, c.displayPath(task.Path))
 	return err
@@ -192,8 +192,8 @@ func (u *updateFlags) apply(c *command, task *store.Task) error {
 	if u.tagsSet {
 		task.Tags = u.tags
 	}
-	task.Tags = addAndRemove(task.Tags, u.addTags, u.removeTags)
-	task.Deps = addAndRemove(task.Deps, u.addDeps, u.removeDeps)
+	task.Tags = store.AddAndRemove(task.Tags, u.addTags, u.removeTags)
+	task.Deps = store.AddAndRemove(task.Deps, u.addDeps, u.removeDeps)
 	if u.body.set {
 		content, err := u.body.read(c)
 		if err != nil {
@@ -239,7 +239,7 @@ func (c *command) move(args []string) error {
 	}
 
 	if c.global.json {
-		return c.writeJSON(newTaskJSON(task, false))
+		return c.writeJSON(store.NewTaskJSON(task, false))
 	}
 	target := task.Group
 	if target == "" {
@@ -430,31 +430,4 @@ func splitList(v string) []string {
 		}
 	}
 	return out
-}
-
-// addAndRemove applies the --add-* and --remove-* flags to a list, keeping its order.
-func addAndRemove(list, add, remove []string) []string {
-	out := make([]string, 0, len(list)+len(add))
-	for _, item := range list {
-		if !containsFold(remove, item) {
-			out = append(out, item)
-		}
-	}
-	for _, item := range add {
-		if !containsFold(out, item) {
-			out = append(out, item)
-		}
-	}
-	return out
-}
-
-// containsFold reports whether list holds item, case-insensitively, so a tag is not added twice
-// under two spellings.
-func containsFold(list []string, item string) bool {
-	for _, have := range list {
-		if strings.EqualFold(have, item) {
-			return true
-		}
-	}
-	return false
 }

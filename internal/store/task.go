@@ -500,6 +500,35 @@ func NormalizeTags(tags []string) []string {
 	return out
 }
 
+// AddAndRemove applies an add and a remove list to list, keeping its order: the removed items
+// go, the added items append when they are not there already. It is what the add/remove flags
+// of `update` and the MCP tool share.
+func AddAndRemove(list, add, remove []string) []string {
+	out := make([]string, 0, len(list)+len(add))
+	for _, item := range list {
+		if !containsFold(remove, item) {
+			out = append(out, item)
+		}
+	}
+	for _, item := range add {
+		if !containsFold(out, item) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+// containsFold reports whether list holds item, case-insensitively, so a tag is not added twice
+// under two spellings.
+func containsFold(list []string, item string) bool {
+	for _, have := range list {
+		if strings.EqualFold(have, item) {
+			return true
+		}
+	}
+	return false
+}
+
 // normalizeList trims and deduplicates, keeping the first occurrence's order.
 func normalizeList(items []string) []string {
 	seen := make(map[string]bool, len(items))

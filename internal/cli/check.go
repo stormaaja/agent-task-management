@@ -8,20 +8,6 @@ import (
 	"github.com/stormaaja/agent-task-management/internal/store"
 )
 
-// checkFindingJSON is one finding in the JSON form of check: the path it was found at and the
-// reason, the same two parts the text form prints as "path: reason".
-type checkFindingJSON struct {
-	Path    string `json:"path"`
-	Message string `json:"message"`
-}
-
-// checkJSON is the JSON form of check (usage §7).
-type checkJSON struct {
-	Findings []checkFindingJSON `json:"findings"`
-	Tasks    int                `json:"tasks"`
-	Groups   int                `json:"groups"`
-}
-
 // check validates the whole store and prints every finding, one per line. A store with findings
 // exits 4 even when the command itself succeeded, so a hook can rely on the exit code alone.
 func (c *command) check(args []string) error {
@@ -42,11 +28,7 @@ func (c *command) check(args []string) error {
 
 	findings := s.Check()
 	if c.global.json {
-		out := checkJSON{Findings: make([]checkFindingJSON, len(findings)), Tasks: len(s.Tasks), Groups: len(s.Groups)}
-		for i, f := range findings {
-			out.Findings[i] = checkFindingJSON{Path: f.Path, Message: f.Msg}
-		}
-		if err := c.writeJSON(out); err != nil {
+		if err := c.writeJSON(store.NewCheckJSON(s, findings)); err != nil {
 			return err
 		}
 	} else {

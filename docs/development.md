@@ -48,15 +48,18 @@ work until it is green.
 
 ## 4. Working a task
 
-1. **Pick.** `atm next` (or, while the command is missing, the first `todo` task in
-   `.tasks/phase-*/index.md` whose `deps` are `done`). Ask if two look equally good.
-2. **Read.** The group's `index.md` for the spec, then the task's body. Read
+The backlog is worked through the `atm` MCP tools (`tasks_*`); the files under `.tasks/` are not
+edited by hand. The tools are listed in [usage](usage.md#8-mcp-server).
+
+1. **Pick.** `tasks_next`. Ask if two look equally good.
+2. **Read.** The group's `index.md` for the spec, then the task body with `tasks_get`. Read
    `docs/usage.md` when the change touches formats or commands.
-3. **Claim.** `atm update <id> --status doing`, in the same commit that starts the work. Never
-   claim two tasks.
+3. **Claim.** `tasks_update` with `status: doing`, in the same commit that starts the work.
+   Never claim two tasks.
 4. **Stay on `main`.** `git pull --rebase`, then commit small green steps straight to `main`.
    No branches, no merges, no force-push. If the work cannot be split into green commits, the
-   task is too big — split it in `.tasks/`.
+   task is too big — split it with `tasks_add` and point each part at its predecessor with
+   `tasks_update` and `add_deps`.
 5. **Implement TDD (R2).** Failing test → minimal implementation → refactor. Keep the diff
    scoped; an unrelated cleanup is its own task.
 6. **Verify.** `make check`, plus the task's own acceptance commands.
@@ -65,9 +68,9 @@ work until it is green.
    starts; fix or argue every blocking finding and review again.
 8. **Commit.** Conventional Commits, task id in the body, for example
    `feat(store): parse task frontmatter` with `Refs: task-format`.
-9. **Close.** `atm update <id> --status done`; `atm index` refreshes the table. If that was the
-   group's last open task, run `atm group review <group>` and work the exit review before
-   `atm group close <group>`.
+9. **Close.** `tasks_update` with `status: done`; `tasks_index` refreshes the table. If that was
+   the group's last open task, the group's exit review verifies the index's criteria before the
+   group itself is closed.
 10. **Leave the trail.** Durable, non-obvious findings go into the task body under `## Notes` —
     not into a new task and not into a separate notes store. The next agent reads them there.
 
@@ -116,9 +119,9 @@ a candidate for deletion with the reason recorded — not for silent ignoring.
 - [ ] `docs/usage.md` updated when a format, command or flag changed.
 - [ ] No secrets, no personal paths, no large binaries committed.
 - [ ] Reviewed before the commit: `VERDICT: GREEN`.
-- [ ] `atm update <id> --status done` and `atm index` run; the commit SHA noted in the task body.
-- [ ] A group is `done` only through `atm group close`, after its exit review is `done` and its
-      exit criteria are checked.
+- [ ] The task is `done` and the index refreshed, both through the tools; the commit SHA noted
+      in the task body.
+- [ ] A group is `done` only after its exit review is `done` and its exit criteria are checked.
 
 ## 8. Commits
 
@@ -134,6 +137,6 @@ Conventional Commits: `type(scope): description`, imperative, lowercase, no trai
 ## 9. Repository hygiene
 
 - `.tasks/` is committed, including the index tables. The managed blocks are generated; hand
-  edits inside them are overwritten and `atm check` reports them as stale.
+  edits inside them are overwritten and `tasks_check` reports them as stale.
 - Generated binaries (`/atm`) stay untracked.
 - Vendored code and large fixtures are not committed.

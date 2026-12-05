@@ -455,6 +455,9 @@ ship without being named in the skill, and a divergence between the two copies f
 
 ## 9. Working by hand
 
+Agents work the store through the `tasks_*` tools in §8 and never write these files by hand.
+This section is the human path, for the times no agent is running.
+
 The files are the interface: creating a task means writing `.tasks/<group>/<id>.md`, moving one
 means `git mv`, and reviewing work means reading the diff. Two rules keep hand edits safe:
 

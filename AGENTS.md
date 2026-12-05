@@ -6,11 +6,17 @@
 `.tasks/`, grouped in folders that each carry their own spec. A small Go binary and an MCP
 server read and write those files; git is the database.
 
+**Agents work the backlog through the `atm` MCP tools**, the `tasks_*` set served by the `atm`
+MCP server, among them: read with `tasks_get`, `tasks_list`, `tasks_next` and `tasks_search`,
+write with `tasks_add`, `tasks_update` and `tasks_move`, group with `tasks_groups` and
+`tasks_group_add`, keep the indexes honest with `tasks_index` and `tasks_check`. An agent never
+writes those files by hand; the tools exist so that it does not have to.
+
 ## Which guide to read
 
 | You are about to… | Read |
 | ----------------- | ---- |
-| use `atm`, create or edit tasks and groups | `docs/usage.md` |
+| work tasks and groups through the `tasks_*` tools | `docs/usage.md` |
 | write, test, review or ship code in this repo | `docs/development.md` |
 | ask why the formats and folders look like this | `docs/design.md` |
 | see what this phase delivers | `.tasks/phase-1-mvp/index.md` |
@@ -22,7 +28,7 @@ reference and the MCP tools.
 ## The rules
 
 - **R1 The files are the system.** `.tasks/` is the source of truth. Managed blocks (`<!--
-  atm:* -->`) are generated: regenerate them with `atm index`, never edit them by hand.
+  atm:* -->`) are generated: `tasks_index` rewrites them, and nothing writes them by hand.
 - **R2 TDD.** Failing test first, then the code. No production code without a test that
   needed it.
 - **R3 `main` is always green.** Trunk-based: no feature branches, no merge commits; small
@@ -36,17 +42,19 @@ reference and the MCP tools.
   `docs/usage.md` in the same commit that makes it true.
 - **R7 Standard library first.** A new dependency needs a justification in the commit message.
 - **R8 Secrets and personal data never enter the repo.**
-- **R9 Dogfood.** This repo's own backlog lives in `.tasks/` and is worked with `atm`; while a
-  command is missing, edit the files by hand.
+- **R9 Dogfood.** This repo's own backlog lives in `.tasks/` and is worked with the `atm` tools:
+  read the task before you change it, claim it with `tasks_update`, record what you learn in its
+  body. Never hand-edit a task, an index or a managed block — when a tool cannot do it, say so
+  and raise the task (R12).
 - **R10 Tests own time and the filesystem.** Inject the clock, use `t.TempDir()`, never touch
   the network or a real home directory.
 - **R11 Groups close through an exit review.** The last task in a group verifies the index's
-  exit criteria, and `atm group close` refuses while a task is open, the newest review is not
-  `done` or a criterion is unchecked. Never mark a group `done` by hand.
+  exit criteria. A group closes only when the index has an exit criteria section, every task in
+  it is closed, the newest review is `done` and every criterion is checked; anything short of
+  that is refused, not worked around.
 - **R12 Capture work as a task.** When something does not work as it should, when a plan or task
-  is missing something it needs, or when a task spawns follow-up work, create a task for it
-  (`atm new`, or the group index for a plan gap) instead of fixing it silently inside the
-  current change.
+  is missing something it needs, or when a task spawns follow-up work, create a task for it with
+  `tasks_add` instead of fixing it silently inside the current change.
 
 ## Where things are
 

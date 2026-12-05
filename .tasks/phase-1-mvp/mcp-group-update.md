@@ -1,12 +1,12 @@
 ---
 id: mcp-group-update
 title: "MCP group update — write a group's index"
-status: doing
+status: done
 priority: 2
 tags: [mcp]
 deps: [group-commands]
 created: 2026-12-05T08:34:53Z
-updated: 2026-12-05T18:03:29Z
+updated: 2026-12-05T18:09:38Z
 ---
 
 ## Context
@@ -34,6 +34,7 @@ edit, which R9 forbids, and a plan gap has no tool to land in.
 
 ## Notes
 
+- Commit: 3c90fb8.
 - The store method is `Store.UpdateGroup(name, GroupUpdate{Title, Order, Body}, now)`; the
   tool is a thin decoder over it, so a future CLI command inherits the same refusals.
 - `title` wins over the body's own H1 when both are sent: the body is written first, then the
@@ -41,12 +42,14 @@ edit, which R9 forbids, and a plan gap has no tool to land in.
 - A body rewrite would drop the managed blocks; `keepBlocks` re-appends the ones the old body
   had, then `refreshIndexes` renders them fresh. A malformed marker in the new body is refused
   before the file is written, so the store cannot be left with a duplicate block.
+- An empty body is written empty and the refresh then re-appends the two generated blocks, so
+  the file keeps the tables under their `##` headings and the title falls back to the name.
 - `kind` and `status` are not in the schema but are decoded on purpose: a caller that sends one
   gets a refusal naming the owning tool instead of silent ignorance. `status` names
   `tasks_group_close` for `done` and says the other transitions have no tool yet — the not-yet
   built `tasks_group_status` will take them.
 - The group forms are all covered: flat by name, nested by name and by directory, and the
   project root via `group: ""`.
-- Reviewer's P2 findings were fixed in the same review round: the status refusal misdirecting
-  for non-`done` values, an untrimmed title making the file disagree with the answer, and the
-  untested root group.
+- Two reviewer rounds, both GREEN. The first round's P2s (status wording for non-`done`,
+  untrimmed title, untested root) and the second round's P2s (root test not reading the file,
+  empty body on a group with blocks) were fixed before the commit.

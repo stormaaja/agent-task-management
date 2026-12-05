@@ -206,7 +206,8 @@ Work the same way the repository does:
 5. Run tasks_check after a batch of structural changes (new tasks, moves, status edits): it
    reports duplicate ids, unknown statuses, missing dependencies, cycles, stale index tables and
    group states that contradict their tasks. A group is closed through the exit review, not by
-   flipping its status: close it with tasks_group_close, which refuses and names what is left.
+   flipping its status: open one with tasks_group_review once every task is closed, then close the
+   group with tasks_group_close, which refuses and names what is left.
 6. Do not edit inside the generated <!-- atm:... --> tables; tasks_index regenerates them.`
 
 // load reads the store for a tool call. A file that does not load is an error the agent can

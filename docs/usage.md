@@ -416,6 +416,7 @@ repository or pass `--dir`. Logs go to stderr.
 | `tasks_groups` | `parent?` |
 | `tasks_group_add` | `name`, `kind`, `title?`, `parent?`, `order?` |
 | `tasks_group_get` | `group` |
+| `tasks_group_review` | `group` |
 | `tasks_group_close` | `group` |
 | `tasks_index` | `group?` |
 | `tasks_check` | — |
@@ -427,7 +428,10 @@ tool that names a `group` accepts a directory or a name, and `""` means the proj
 an omitted `group` falls back to the only group, or the root. `tasks_group_get` reads a group
 the way `group show` does: it accepts a directory or a name, `""` is the project root, and it
 prints the object `atm group show --json` prints, the task table inside the body.
-`tasks_group_close` is the
+`tasks_group_review` opens the group's next exit review through the same rule as
+`atm group review`: the id follows the group, every other task is a dependency, the criteria are
+copied into the body with the findings table and the verdict rule, and an open review, a `done`
+or `dropped` group and a taken id are refused without writing. `tasks_group_close` is the
 exception: it names the group to close, an empty `group` is refused, and its refusal lists the
 open tasks, the newest exit review and the unchecked criteria. `tasks_index` reports which indexes
 it refreshed and whether it had to write them; it refreshes the indexes above the named group for

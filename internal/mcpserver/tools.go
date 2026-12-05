@@ -164,6 +164,12 @@ var toolSpecs = []toolSpec{
 		run:         getGroup,
 	},
 	{
+		name:        "tasks_group_review",
+		description: "Open a group's next exit review: the criteria as copied, a findings table and the verdict rule. Refused while a review is open, or on a done or dropped group.",
+		schema:      object(map[string]any{"group": str("Group directory or name")}, "group"),
+		run:         reviewGroup,
+	},
+	{
 		name:        "tasks_group_close",
 		description: "Close a group, if every task is done or dropped, the newest exit review is done and every exit criterion is checked. A refusal names every reason and writes nothing.",
 		schema:      object(map[string]any{"group": str("Group directory or name")}, "group"),
@@ -555,6 +561,29 @@ func getGroup(s *Server, raw json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("no group %q", a.Group)
 	}
 	return store.NewGroupJSON(st, g, true), nil
+}
+
+// reviewGroup opens the exit review through the store's own rule, so that the tool and
+// `atm group review` create the same task, with the same ids and the same refusals.
+func reviewGroup(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		Group string `json:"group"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	if a.Group == "" {
+		return nil, fmt.Errorf("group is empty")
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	task, err := st.ReviewGroup(a.Group, s.now())
+	if err != nil {
+		return nil, err
+	}
+	return store.NewTaskJSON(task, true), nil
 }
 
 // closeGroup closes the group through the store's own rule and its reasons, so that the tool and

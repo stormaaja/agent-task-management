@@ -60,6 +60,7 @@ func TestReviewGroupCreatesTheFirstReview(t *testing.T) {
 
 	for _, want := range []string{
 		"## Context",
+		"tasks_group_close",
 		"atm group close phase-one",
 		"Do not fix code in this task",
 		"## Criteria",

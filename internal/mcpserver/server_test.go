@@ -275,8 +275,8 @@ func TestToolsList(t *testing.T) {
 	}
 	want := []string{
 		"tasks_list", "tasks_search", "tasks_get", "tasks_add", "tasks_update", "tasks_move",
-		"tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_get", "tasks_group_close",
-		"tasks_index", "tasks_check",
+		"tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_get", "tasks_group_review",
+		"tasks_group_close", "tasks_index", "tasks_check",
 	}
 	got := make([]string, len(result.Tools))
 	for i, tool := range result.Tools {
@@ -573,6 +573,155 @@ func TestTasksGroupAdd(t *testing.T) {
 	}
 	if msg := c.toolFails("tasks_group_add", map[string]any{"name": "x", "kind": "phase", "parent": "nope"}); !strings.Contains(msg, "no group") {
 		t.Errorf("unknown parent error = %q", msg)
+	}
+}
+
+// reviewStore is a project with one group that has checked exit criteria and one done task, so
+// the only thing between it and a close is the exit review itself.
+func reviewStore(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), ".tasks")
+	if err := store.Init(dir, "Project", fixedNow); err != nil {
+		t.Fatal(err)
+	}
+	s := load(t, dir)
+	g, err := s.CreateGroup("phase-one", "phase", "", "", 0, fixedNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := os.ReadFile(g.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, g.Path, strings.Replace(string(src), "## Tasks",
+		"## Exit criteria\n\n- [x] one criterion\n- [x] another\n\n## Tasks", 1))
+
+	s = load(t, dir)
+	task := &store.Task{ID: "a-task", Title: "A task", Status: store.StatusDone, Priority: 2, Group: "phase-one"}
+	task.Created, task.Updated = fixedNow, fixedNow
+	if err := s.AddTask(task); err != nil {
+		t.Fatal(err)
+	}
+	refreshAll(t, dir)
+	return dir
+}
+
+func TestTasksGroupReview(t *testing.T) {
+	dir := reviewStore(t)
+	c := newClient(t, dir)
+
+	var task store.TaskJSON
+	c.toolJSON("tasks_group_review", map[string]any{"group": "phase-one"}, &task)
+	if task.ID != "phase-one-exit-review" || task.Group != "phase-one" ||
+		task.Status != "todo" || task.Priority != 1 || task.Path == "" {
+		t.Errorf("review = %+v", task)
+	}
+	if len(task.Tags) != 1 || task.Tags[0] != "review" {
+		t.Errorf("tags = %v, want [review]", task.Tags)
+	}
+	if len(task.Deps) != 1 || task.Deps[0] != "a-task" {
+		t.Errorf("deps = %v, want [a-task]", task.Deps)
+	}
+	if task.Body == nil {
+		t.Fatal("review carries no body")
+	}
+	for _, want := range []string{
+		"## Criteria",
+		"- one criterion",
+		"- another",
+		"| criterion | evidence | verdict |",
+		"## Verdict",
+		"GREEN",
+		"BLOCKED",
+		"Do not fix code in this task",
+		"tasks_group_review",
+		"tasks_group_close",
+		"atm group close phase-one",
+	} {
+		if !strings.Contains(*task.Body, want) {
+			t.Errorf("review body does not contain %q:\n%s", want, *task.Body)
+		}
+	}
+	if _, err := os.Stat(task.Path); err != nil {
+		t.Errorf("review file was not written: %v", err)
+	}
+	if findings := load(t, dir).Check(); len(findings) != 0 {
+		t.Errorf("store after the review has findings: %v", findings)
+	}
+
+	// A failed review leaves a fix task behind; the second review depends on both.
+	c.toolJSON("tasks_update", map[string]any{"id": "phase-one-exit-review", "status": "done"}, &task)
+	c.toolJSON("tasks_add", map[string]any{"title": "Fix", "id": "b-fix", "group": "phase-one"}, &task)
+	c.toolJSON("tasks_update", map[string]any{"id": "b-fix", "status": "done"}, &task)
+	c.toolJSON("tasks_group_review", map[string]any{"group": "phase-one"}, &task)
+	if task.ID != "phase-one-exit-review-2" {
+		t.Errorf("second review id = %q, want phase-one-exit-review-2", task.ID)
+	}
+	if want := "a-task,b-fix,phase-one-exit-review"; strings.Join(task.Deps, ",") != want {
+		t.Errorf("second review deps = %v, want %s", task.Deps, want)
+	}
+}
+
+func TestTasksGroupReviewRefuses(t *testing.T) {
+	dir := reviewStore(t)
+	c := newClient(t, dir)
+	var task store.TaskJSON
+	c.toolJSON("tasks_group_review", map[string]any{"group": "phase-one"}, &task)
+
+	before := snapshot(t, dir)
+	if msg := c.toolFails("tasks_group_review", map[string]any{"group": "phase-one"}); !strings.Contains(msg, "phase-one-exit-review is open") {
+		t.Errorf("open-review error = %q, want it to name the open review", msg)
+	}
+	if after := snapshot(t, dir); after != before {
+		t.Error("a refused review wrote the store")
+	}
+
+	if msg := c.toolFails("tasks_group_review", map[string]any{"group": ""}); !strings.Contains(msg, "group is empty") {
+		t.Errorf("empty group error = %q", msg)
+	}
+	if msg := c.toolFails("tasks_group_review", map[string]any{"group": "nope"}); !strings.Contains(msg, "no group") {
+		t.Errorf("unknown group error = %q", msg)
+	}
+}
+
+func TestTasksGroupReviewRefusesAClosedGroup(t *testing.T) {
+	dir := closeableStore(t)
+	c := newClient(t, dir)
+	var group store.GroupJSON
+	c.toolJSON("tasks_group_close", map[string]any{"group": "phase-one"}, &group)
+
+	before := snapshot(t, dir)
+	if msg := c.toolFails("tasks_group_review", map[string]any{"group": "phase-one"}); !strings.Contains(msg, "is done") {
+		t.Errorf("done-group error = %q", msg)
+	}
+	if after := snapshot(t, dir); after != before {
+		t.Error("a refused review wrote the store")
+	}
+
+	// A dropped group refuses for the same reason, and the status is the only difference.
+	index := filepath.Join(dir, "phase-one", "index.md")
+	src, err := os.ReadFile(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, index, strings.Replace(string(src), "status: done", "status: dropped", 1))
+	if msg := c.toolFails("tasks_group_review", map[string]any{"group": "phase-one"}); !strings.Contains(msg, "is dropped") {
+		t.Errorf("dropped-group error = %q", msg)
+	}
+}
+
+func TestTasksGroupReviewRefusesATakenID(t *testing.T) {
+	dir := reviewStore(t)
+	c := newClient(t, dir)
+	var task store.TaskJSON
+	c.toolJSON("tasks_add", map[string]any{"title": "Squatter", "id": "phase-one-exit-review", "group": ""}, &task)
+
+	before := snapshot(t, dir)
+	if msg := c.toolFails("tasks_group_review", map[string]any{"group": "phase-one"}); !strings.Contains(msg, "phase-one-exit-review") {
+		t.Errorf("taken-id error = %q, want it to name the id", msg)
+	}
+	if after := snapshot(t, dir); after != before {
+		t.Error("a refused review wrote the store")
 	}
 }
 

@@ -39,8 +39,8 @@ func frontmatter(t *testing.T, data []byte) map[string]string {
 
 func TestSkillsNameEveryTool(t *testing.T) {
 	tools := mcpserver.ToolNames()
-	if len(tools) != 13 {
-		t.Fatalf("ToolNames() = %v, want the thirteen documented tools", tools)
+	if len(tools) != 14 {
+		t.Fatalf("ToolNames() = %v, want the fourteen documented tools", tools)
 	}
 
 	for _, tool := range []string{"claude-code", "pi"} {

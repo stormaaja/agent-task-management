@@ -71,9 +71,10 @@ After this phase, the remaining phases are created and tracked with the tool its
 | mcp-server | MCP server over the store | done |
 | one-rule-for-tags | One rule for tags | done |
 | phase-1-exit-review | Exit review — phase 1 against its spec | todo |
-| readme | README front page | todo |
+| readme | README front page | doing |
 | refusal-wording-names-a-flag-the-tools-do-not-have | Refusal wording names a flag the tools do not have | done |
 | repo-bootstrap | Docs routing and Go skeleton | done |
+| stale-status-lines-in-usage-and-the-project-index | Stale status lines in usage and the project index | todo |
 | store-layout | Store resolution, group indexes and loading | done |
 | task-format | Task model, frontmatter and slugs | done |
 | title-quoting | Scalars keep their bare form | done |

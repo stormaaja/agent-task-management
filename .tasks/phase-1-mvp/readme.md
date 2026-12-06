@@ -1,12 +1,12 @@
 ---
 id: readme
 title: README front page
-status: todo
+status: doing
 priority: 3
 tags: [docs]
 deps: [repo-bootstrap]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-04T13:05:00Z
+updated: 2026-12-06T17:01:08Z
 ---
 
 ## Context

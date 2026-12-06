@@ -447,8 +447,8 @@ func unquote(s string) (string, error) {
 	return s, nil
 }
 
-// yamlScalar renders a value, quoting it when a bare value would not read back as the same
-// string.
+// yamlScalar renders a value as a bare scalar, quoting it only when a bare value would not read
+// back as the same string.
 func yamlScalar(s string) string {
 	if !needsQuotes(s) {
 		return s
@@ -456,17 +456,26 @@ func yamlScalar(s string) string {
 	return strconv.Quote(s)
 }
 
+// needsQuotes applies to a scalar that sits alone on its line. A comma, an apostrophe or a colon
+// without a space is not a reason to quote it: only a leading character that starts another
+// YAML construct, an embedded quote, a colon-space, a comment marker or surrounding space is.
 func needsQuotes(s string) bool {
 	if s == "" || strings.TrimSpace(s) != s {
 		return true
 	}
-	if strings.ContainsAny(s, "\"'\n\t,[]{}") {
+	if strings.ContainsAny(s, "\"\n\t[]{}") {
 		return true
 	}
 	if strings.Contains(s, ": ") || strings.Contains(s, " #") || strings.HasSuffix(s, ":") {
 		return true
 	}
-	return strings.ContainsRune("-?:,[]{}#&*!|>%@`", rune(s[0]))
+	return strings.ContainsRune("-?:#&*!|>%@`'", rune(s[0]))
+}
+
+// needsItemQuotes applies to an item inside an inline list, where a comma, a quote or a bracket
+// would end the item early.
+func needsItemQuotes(s string) bool {
+	return needsQuotes(s) || strings.ContainsAny(s, ",'\"")
 }
 
 func yamlList(items []string) string {
@@ -475,7 +484,11 @@ func yamlList(items []string) string {
 	}
 	parts := make([]string, len(items))
 	for i, item := range items {
-		parts[i] = yamlScalar(item)
+		if needsItemQuotes(item) {
+			parts[i] = strconv.Quote(item)
+			continue
+		}
+		parts[i] = item
 	}
 	return "[" + strings.Join(parts, ", ") + "]"
 }

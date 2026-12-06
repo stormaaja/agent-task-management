@@ -467,6 +467,96 @@ func TestTaskRenderWithCommaTag(t *testing.T) {
 	}
 }
 
+// A scalar is bare whenever a bare value reads back as the same string; an inline list item is
+// quoted more eagerly, because a comma or a quote inside one would split it.
+func TestTaskRenderScalarQuoting(t *testing.T) {
+	tests := []struct {
+		name      string
+		set       func(*Task)
+		want      string
+		roundTrip bool
+	}{
+		{
+			name:      "a comma does not force quotes on a title",
+			set:       func(t *Task) { t.Title = "CLI writes — new, update, move, rm" },
+			want:      "title: CLI writes — new, update, move, rm\n",
+			roundTrip: true,
+		},
+		{
+			name:      "a comma does not force quotes on an id",
+			set:       func(t *Task) { t.ID = "cli,writes" },
+			want:      "id: cli,writes\n",
+			roundTrip: false,
+		},
+		{
+			name:      "an apostrophe inside a scalar does not force quotes",
+			set:       func(t *Task) { t.Title = "MCP group update — write a group's index" },
+			want:      "title: MCP group update — write a group's index\n",
+			roundTrip: true,
+		},
+		{
+			name:      "a colon and a space still do",
+			set:       func(t *Task) { t.Title = "Store: layout" },
+			want:      "title: \"Store: layout\"\n",
+			roundTrip: true,
+		},
+		{
+			name:      "a leading quote still does",
+			set:       func(t *Task) { t.Title = `"quoted"` },
+			want:      "title: \"\\\"quoted\\\"\"\n",
+			roundTrip: true,
+		},
+		{
+			name:      "a leading single quote still does",
+			set:       func(t *Task) { t.Title = "'quoted" },
+			want:      "title: \"'quoted\"\n",
+			roundTrip: true,
+		},
+		{
+			name:      "an embedded bracket still does",
+			set:       func(t *Task) { t.Title = "a[b" },
+			want:      "title: \"a[b\"\n",
+			roundTrip: true,
+		},
+		{
+			name:      "a tag with a comma is still quoted",
+			set:       func(t *Task) { t.Tags = []string{"a,b"} },
+			want:      "tags: [\"a,b\"]\n",
+			roundTrip: true,
+		},
+		{
+			name:      "a quoted tag keeps its quotes",
+			set:       func(t *Task) { t.Tags = []string{`"quoted"`} },
+			want:      "tags: [\"\\\"quoted\\\"\"]\n",
+			roundTrip: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			task := fullTask()
+			tt.set(task)
+			rendered := task.Render()
+			if !strings.Contains(string(rendered), tt.want) {
+				t.Fatalf("Render() =\n%s\nwant it to contain %q", rendered, tt.want)
+			}
+			if !tt.roundTrip {
+				return
+			}
+			parsed, err := ParseTask(taskPath, rendered)
+			if err != nil {
+				t.Fatalf("ParseTask(Render()) error: %v", err)
+			}
+			if parsed.Title != task.Title {
+				t.Errorf("title = %q after the round trip, want %q", parsed.Title, task.Title)
+			}
+			if !reflect.DeepEqual(parsed.Tags, task.Tags) {
+				t.Errorf("tags = %q after the round trip, want %q", parsed.Tags, task.Tags)
+			}
+		})
+	}
+}
+
 func TestTaskRenderZeroValueDefaults(t *testing.T) {
 	task := fullTask()
 	task.Status = ""

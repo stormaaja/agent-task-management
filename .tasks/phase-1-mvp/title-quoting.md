@@ -1,12 +1,12 @@
 ---
 id: title-quoting
 title: Scalars keep their bare form
-status: todo
+status: doing
 priority: 3
 tags: [store]
 deps: []
 created: 2026-12-04T19:33:32.041751875Z
-updated: 2026-12-04T19:33:43Z
+updated: 2026-12-06T08:21:58Z
 ---
 
 ## Context

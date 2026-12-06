@@ -115,6 +115,12 @@ Frontmatter is a deliberately small YAML subset: `key: value` scalars, inline `[
 unknown key is kept verbatim, including its own formatting. Timestamps are RFC 3339 UTC; a
 sub-second fraction is kept when a file has one.
 
+A rewrite writes a known value bare whenever that reads back as the same string, and quotes it
+otherwise. A comma does not force quotes on a title or an id; a colon and a space, a ` #`, a
+trailing colon, a leading quote, dash or bracket, or surrounding space does. An inline list item
+is quoted more eagerly, because a comma or a quote inside one would end the item early:
+`tags: ["a,b", plain]`.
+
 A rewrite keeps the line endings the file already uses: the opening `---` line decides, so an
 LF file stays LF and a CRLF file stays CRLF, body included. A file with mixed endings is
 normalised to that one ending, and the managed-block refresh writes its blocks the same way.

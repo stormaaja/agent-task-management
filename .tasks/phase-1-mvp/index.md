@@ -76,5 +76,5 @@ After this phase, the remaining phases are created and tracked with the tool its
 | repo-bootstrap | Docs routing and Go skeleton | done |
 | store-layout | Store resolution, group indexes and loading | done |
 | task-format | Task model, frontmatter and slugs | done |
-| title-quoting | Scalars keep their bare form | todo |
+| title-quoting | Scalars keep their bare form | doing |
 <!-- /atm:tasks -->

@@ -1,12 +1,12 @@
 ---
 id: one-rule-for-tags
 title: One rule for tags
-status: doing
+status: done
 priority: 3
 tags: [refactor, store]
 deps: []
 created: 2026-12-06T08:15:18Z
-updated: 2026-12-06T16:49:34Z
+updated: 2026-12-06T16:49:46Z
 ---
 
 ## Context
@@ -24,10 +24,17 @@ in a package the server may not import (`cmd` → `cli`/`mcpserver` → `store`)
 
 ## Acceptance
 
-- [ ] The filter rule lives once, in `store`, next to `Query` and `NormalizeTags`; the CLI and
+- [x] The filter rule lives once, in `store`, next to `Query` and `NormalizeTags`; the CLI and
       the MCP tools both call it.
-- [ ] The filter rule still refuses an empty tag and the write rule still drops one; a test
+- [x] The filter rule still refuses an empty tag and the write rule still drops one; a test
       states both, so the difference is deliberate and visible.
-- [ ] `internal/cli` and `internal/mcpserver` lose their own copy; no behaviour changes for
+- [x] `internal/cli` and `internal/mcpserver` lose their own copy; no behaviour changes for
       `--tag` or the `tags` argument.
-- [ ] The review of `mcp-filters` raised this; the task body names it as the source.
+- [x] The review of `mcp-filters` raised this; the task body names it as the source.
+
+## Notes
+
+`store.FilterTags` returns `ErrEmptyTag`; the CLI replaces the message with `empty --tag` and
+`ExitUsage`, the MCP tools publish the store message verbatim, so `server_test.go`'s "empty tag"
+assertions keep holding. `TestTagRules` (query_test.go) and `TestListRefusesAnEmptyTag`
+(cli/read_test.go) pin both ends. Done in 36a9887.

@@ -1,12 +1,12 @@
 ---
 id: stale-status-lines-in-usage-and-the-project-index
 title: Stale status lines in usage and the project index
-status: doing
+status: done
 priority: 2
 tags: [docs]
 deps: []
 created: 2026-12-06T17:59:15Z
-updated: 2026-12-06T17:59:37Z
+updated: 2026-12-06T18:04:04Z
 ---
 
 ## Context
@@ -23,6 +23,14 @@ and design doc kept in sync with behaviour" as the intended cover.
 
 ## Acceptance
 
-- [ ] `docs/usage.md` opens with what works today, not with what is still to come.
-- [ ] `.tasks/index.md`'s status line names the current state truthfully.
-- [ ] No other status line in `docs/` or the indexes claims a command is missing.
+- [x] `docs/usage.md` opens with what works today, not with what is still to come.
+- [x] `.tasks/index.md`'s status line names the current state truthfully.
+- [x] No other status line in `docs/` or the indexes claims a command is missing.
+
+## Notes
+
+The project index body was rewritten with `tasks_group_update`, never by hand. The review flagged
+`docs/design.md:22-23` ("before the tool exists, the backlog is written by hand") as a tense
+that now reads as a live claim; it is rationale, not a status line, and is left for the phase
+exit review to judge. The phase's own status moved from `planned` to `active` in the same
+commit. Done in 413043e.

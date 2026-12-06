@@ -74,7 +74,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | readme | README front page | done |
 | refusal-wording-names-a-flag-the-tools-do-not-have | Refusal wording names a flag the tools do not have | done |
 | repo-bootstrap | Docs routing and Go skeleton | done |
-| stale-status-lines-in-usage-and-the-project-index | Stale status lines in usage and the project index | doing |
+| stale-status-lines-in-usage-and-the-project-index | Stale status lines in usage and the project index | done |
 | store-layout | Store resolution, group indexes and loading | done |
 | task-format | Task model, frontmatter and slugs | done |
 | title-quoting | Scalars keep their bare form | done |

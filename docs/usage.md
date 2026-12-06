@@ -4,8 +4,8 @@
 the same source of truth. This page is the reference for using it: the folder layout, the file
 formats, the CLI and the MCP tools.
 
-Status: the contract for v0. Commands land in phase 1; until a command exists, edit the files
-by hand (the formats below are exactly what the tool reads).
+Status: v0, the phase 1 contract. Every command below exists and is tested; the formats are
+what the tool reads and writes.
 
 ## 1. Getting started
 

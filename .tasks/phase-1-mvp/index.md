@@ -1,9 +1,9 @@
 ---
 kind: phase
-status: planned
+status: active
 order: 1
 created: 2026-12-04T11:50:01Z
-updated: 2026-12-04T13:40:00Z
+updated: 2026-12-06T18:03:50Z
 ---
 
 # Phase 1 — MVP
@@ -71,10 +71,10 @@ After this phase, the remaining phases are created and tracked with the tool its
 | mcp-server | MCP server over the store | done |
 | one-rule-for-tags | One rule for tags | done |
 | phase-1-exit-review | Exit review — phase 1 against its spec | todo |
-| readme | README front page | doing |
+| readme | README front page | done |
 | refusal-wording-names-a-flag-the-tools-do-not-have | Refusal wording names a flag the tools do not have | done |
 | repo-bootstrap | Docs routing and Go skeleton | done |
-| stale-status-lines-in-usage-and-the-project-index | Stale status lines in usage and the project index | todo |
+| stale-status-lines-in-usage-and-the-project-index | Stale status lines in usage and the project index | doing |
 | store-layout | Store resolution, group indexes and loading | done |
 | task-format | Task model, frontmatter and slugs | done |
 | title-quoting | Scalars keep their bare form | done |

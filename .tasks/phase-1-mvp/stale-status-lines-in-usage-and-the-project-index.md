@@ -1,12 +1,12 @@
 ---
 id: stale-status-lines-in-usage-and-the-project-index
 title: Stale status lines in usage and the project index
-status: todo
+status: doing
 priority: 2
 tags: [docs]
 deps: []
 created: 2026-12-06T17:59:15Z
-updated: 2026-12-06T17:59:15Z
+updated: 2026-12-06T17:59:37Z
 ---
 
 ## Context

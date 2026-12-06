@@ -413,14 +413,14 @@ repository or pass `--dir`. Logs go to stderr.
 
 | Tool | Arguments |
 | ---- | --------- |
-| `tasks_list` | `group?`, `status?`, `tags?`, `limit?`, `full?` |
-| `tasks_search` | `query`, `group?`, `status?`, `limit?` |
+| `tasks_list` | `group?`, `status?`, `tags?`, `priority?`, `limit?`, `full?` |
+| `tasks_search` | `query`, `group?`, `status?`, `tags?`, `priority?`, `limit?`, `full?` |
 | `tasks_get` | `id` |
 | `tasks_add` | `title`, `id?`, `group?`, `body?`, `priority?`, `tags?`, `deps?` |
 | `tasks_update` | `id`, `title?`, `status?`, `priority?`, `tags?`, `add_tags?`, `remove_tags?`, `add_deps?`, `remove_deps?`, `body?` |
 | `tasks_move` | `id`, `group` |
 | `tasks_rm` | `id`, `force?` |
-| `tasks_next` | `limit?`, `group?` |
+| `tasks_next` | `group?`, `tags?`, `limit?`, `full?` |
 | `tasks_groups` | `parent?` |
 | `tasks_group_add` | `name`, `kind`, `title?`, `parent?`, `order?` |
 | `tasks_group_get` | `group` |
@@ -430,6 +430,15 @@ repository or pass `--dir`. Logs go to stderr.
 | `tasks_group_close` | `group` |
 | `tasks_index` | `group?` |
 | `tasks_check` | — |
+
+`tasks_list` and `tasks_search` take the filters the CLI does: `status` is one status or a list
+of them, `tags` must all match the task, and `priority` is 1, 2 or 3 (`0` means no filter, where
+the CLI's `--priority 0` is a usage error). Tags are lowercased and trimmed the way `--tag` is,
+and a status or priority the CLI would refuse is a tool error. `priority` on `tasks_search` is an
+extension, because the CLI's `search` has no `--priority`; the tool description says so.
+`tasks_next` takes `group`, `tags`, `limit` and `full` and nothing else: it has no `status`,
+since every ready task is `todo` already, and no `priority`. An argument a tool does not take is
+ignored rather than refused, as for every other tool.
 
 Results use the same JSON shape as `--json`. Problems such as an unknown id, a taken id or an
 update without fields come back as a tool error the agent can read and correct (the result

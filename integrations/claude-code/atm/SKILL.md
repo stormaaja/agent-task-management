@@ -17,14 +17,14 @@ hand unless the tool is missing and the user asks for it.
 
 | Tool | What it does |
 | ---- | ------------ |
-| `tasks_list` | List tasks by group order then id; filter by `group`, `status`, `tags`, `limit` |
-| `tasks_search` | Keyword search, best match first, every keyword must match |
+| `tasks_list` | List tasks by group order then id; filter by `group`, `status`, `tags`, `priority`, `limit` |
+| `tasks_search` | Keyword search, best match first, every keyword must match; filter like `tasks_list` |
 | `tasks_get` | One task, including its body — read it before changing it |
 | `tasks_add` | Create a task; the id is the slug of the title unless given |
 | `tasks_update` | Change only the fields you name, including `add_tags`/`add_deps` |
 | `tasks_move` | Move a task to another group, keeping its id |
 | `tasks_rm` | Delete a task; refused while another task depends on it, unless `force` |
-| `tasks_next` | Ready tasks: todo, every dependency done, by priority |
+| `tasks_next` | Ready tasks: todo, every dependency done, by priority; filter by `group`, `tags` |
 | `tasks_groups` | Groups under a parent, with their task counts |
 | `tasks_group_add` | Create a group and its index skeleton |
 | `tasks_group_get` | One group's index: spec, exit criteria and task table |

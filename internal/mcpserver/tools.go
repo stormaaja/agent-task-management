@@ -65,22 +65,26 @@ var toolSpecs = []toolSpec{
 		name:        "tasks_list",
 		description: "List tasks, by group order then id. Filters are optional and combine.",
 		schema: object(map[string]any{
-			"group":  str("Only tasks in this group (directory or name)"),
-			"status": str("Only tasks with this status: todo, doing, blocked, done or dropped"),
-			"tags":   list("Only tasks carrying every one of these tags"),
-			"limit":  integer("Return at most this many tasks"),
-			"full":   boolean("Include each task's body"),
+			"group":    str("Only tasks in this group (directory or name)"),
+			"status":   statuses("Only tasks with one of these statuses: a status or a list of them"),
+			"tags":     list("Only tasks carrying every one of these tags"),
+			"priority": integer("Only tasks with this priority: 1 high, 2 normal, 3 low"),
+			"limit":    integer("Return at most this many tasks"),
+			"full":     boolean("Include each task's body"),
 		}),
 		run: listTasks,
 	},
 	{
 		name:        "tasks_search",
-		description: "Find tasks by keyword, best match first. Every keyword must appear in the title, a tag or the body.",
+		description: "Find tasks by keyword, best match first. Every keyword must appear in the title, a tag or the body. priority is an extension: the CLI's search has no --priority.",
 		schema: object(map[string]any{
-			"query":  str("Keywords, space separated"),
-			"group":  str("Only tasks in this group (directory or name)"),
-			"status": str("Only tasks with this status"),
-			"limit":  integer("Return at most this many tasks"),
+			"query":    str("Keywords, space separated"),
+			"group":    str("Only tasks in this group (directory or name)"),
+			"status":   statuses("Only tasks with one of these statuses: a status or a list of them"),
+			"tags":     list("Only tasks carrying every one of these tags"),
+			"priority": integer("Only tasks with this priority: 1 high, 2 normal, 3 low (an extension; the CLI's search has no --priority)"),
+			"limit":    integer("Return at most this many tasks"),
+			"full":     boolean("Include each task's body"),
 		}, "query"),
 		run: searchTasks,
 	},
@@ -143,8 +147,10 @@ var toolSpecs = []toolSpec{
 		name:        "tasks_next",
 		description: "Ready tasks: todo, every dependency done. By priority, then group order, then id.",
 		schema: object(map[string]any{
-			"limit": integer("Return at most this many tasks"),
 			"group": str("Only tasks in this group (directory or name)"),
+			"tags":  list("Only tasks carrying every one of these tags"),
+			"limit": integer("Return at most this many tasks"),
+			"full":  boolean("Include each task's body"),
 		}),
 		run: nextTasks,
 	},
@@ -218,13 +224,64 @@ var toolSpecs = []toolSpec{
 	},
 }
 
+// stringList reads a JSON string or a list of strings, so a repeatable argument takes the shape
+// an agent sends for one value and for many.
+type stringList []string
+
+func (l *stringList) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*l = nil
+		return nil
+	}
+	var one string
+	if err := json.Unmarshal(data, &one); err == nil {
+		*l = stringList{one}
+		return nil
+	}
+	var many []string
+	if err := json.Unmarshal(data, &many); err != nil {
+		return fmt.Errorf("want a string or a list of strings")
+	}
+	*l = stringList(many)
+	return nil
+}
+
+// filters is the argument set list, search and next share, with the CLI's semantics: a
+// repeatable status, tags where every one must match, and a priority of 1, 2 or 3.
+type filters struct {
+	Status   stringList `json:"status"`
+	Tags     []string   `json:"tags"`
+	Priority int        `json:"priority"`
+}
+
+// apply narrows q by the filters that are present and refuses a value the CLI would refuse.
+func (f filters) apply(q *store.Query) error {
+	statuses := make([]store.Status, 0, len(f.Status))
+	for _, v := range f.Status {
+		status, err := parseStatus(v)
+		if err != nil {
+			return err
+		}
+		statuses = append(statuses, status)
+	}
+	tags, err := parseTags(f.Tags)
+	if err != nil {
+		return err
+	}
+	priority, err := parsePriority(f.Priority)
+	if err != nil {
+		return err
+	}
+	q.Statuses, q.Tags, q.Priority = statuses, tags, priority
+	return nil
+}
+
 // listArgs is the tasks_list payload.
 type listArgs struct {
-	Group  *string  `json:"group"`
-	Status string   `json:"status"`
-	Tags   []string `json:"tags"`
-	Limit  int      `json:"limit"`
-	Full   bool     `json:"full"`
+	Group *string `json:"group"`
+	filters
+	Limit int  `json:"limit"`
+	Full  bool `json:"full"`
 }
 
 func listTasks(s *Server, raw json.RawMessage) (any, error) {
@@ -240,24 +297,20 @@ func listTasks(s *Server, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.Status != "" {
-		status, err := parseStatus(a.Status)
-		if err != nil {
-			return nil, err
-		}
-		q.Statuses = []store.Status{status}
+	if err := a.filters.apply(&q); err != nil {
+		return nil, err
 	}
-	q.Tags = a.Tags
 	tasks := limit(st.Query(q), a.Limit)
 	return taskListJSON(tasks, a.Full), nil
 }
 
 // searchArgs is the tasks_search payload.
 type searchArgs struct {
-	Query  string  `json:"query"`
-	Group  *string `json:"group"`
-	Status string  `json:"status"`
-	Limit  int     `json:"limit"`
+	Query string  `json:"query"`
+	Group *string `json:"group"`
+	filters
+	Limit int  `json:"limit"`
+	Full  bool `json:"full"`
 }
 
 func searchTasks(s *Server, raw json.RawMessage) (any, error) {
@@ -277,14 +330,11 @@ func searchTasks(s *Server, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.Status != "" {
-		status, err := parseStatus(a.Status)
-		if err != nil {
-			return nil, err
-		}
-		q.Statuses = []store.Status{status}
+	if err := a.filters.apply(&q); err != nil {
+		return nil, err
 	}
-	return taskListJSON(limit(st.Search(q, keywords), a.Limit), false), nil
+	tasks := limit(st.Search(q, keywords), a.Limit)
+	return taskListJSON(tasks, a.Full), nil
 }
 
 func getTask(s *Server, raw json.RawMessage) (any, error) {
@@ -494,8 +544,10 @@ func rmTask(s *Server, raw json.RawMessage) (any, error) {
 
 func nextTasks(s *Server, raw json.RawMessage) (any, error) {
 	var a struct {
-		Limit int     `json:"limit"`
-		Group *string `json:"group"`
+		Limit int      `json:"limit"`
+		Group *string  `json:"group"`
+		Tags  []string `json:"tags"`
+		Full  bool     `json:"full"`
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, err
@@ -508,8 +560,13 @@ func nextTasks(s *Server, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	tags, err := parseTags(a.Tags)
+	if err != nil {
+		return nil, err
+	}
+	q.Tags = tags
 	tasks := st.Next(q, a.Limit)
-	return taskListJSON(tasks, false), nil
+	return taskListJSON(tasks, a.Full), nil
 }
 
 func listGroups(s *Server, raw json.RawMessage) (any, error) {
@@ -783,6 +840,35 @@ func parseStatus(v string) (store.Status, error) {
 	return status, nil
 }
 
+// parseTags normalises the tags the way the CLI's --tag does: lowercase and trimmed, and an
+// empty tag is refused rather than turned into a filter that matches nothing.
+func parseTags(tags []string) ([]string, error) {
+	out := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		tag = strings.ToLower(strings.TrimSpace(tag))
+		if tag == "" {
+			return nil, fmt.Errorf("empty tag")
+		}
+		out = append(out, tag)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
+}
+
+// parsePriority validates a priority filter. 0 is "no filter", which is the absent argument and
+// not a value: the CLI's --priority 0 is a usage error.
+func parsePriority(p int) (int, error) {
+	if p == 0 {
+		return 0, nil
+	}
+	if !store.CheckPriority(p) {
+		return 0, fmt.Errorf("priority must be 1, 2 or 3, got %d", p)
+	}
+	return p, nil
+}
+
 // limit truncates tasks to n when n is positive.
 func limit(tasks []*store.Task, n int) []*store.Task {
 	if n > 0 && len(tasks) > n {
@@ -827,4 +913,15 @@ func boolean(description string) map[string]any {
 
 func list(description string) map[string]any {
 	return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": description}
+}
+
+// statuses is a repeatable string argument: one status or a list of them, both accepted.
+func statuses(description string) map[string]any {
+	return map[string]any{
+		"oneOf": []any{
+			map[string]any{"type": "string"},
+			map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+		},
+		"description": description + ": todo, doing, blocked, done or dropped",
+	}
 }

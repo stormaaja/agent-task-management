@@ -1263,3 +1263,169 @@ func TestTasksGroupStatusRefuses(t *testing.T) {
 		t.Error("a refused status change wrote the store")
 	}
 }
+
+// filterStore adds a task at each status and priority the filters can ask for, so one fixture
+// answers what is missing, what combines and what normalises.
+func filterStore(t *testing.T) string {
+	t.Helper()
+	dir := fixtureStore(t) // a-done P2 [store], b-todo P2 [cli]
+	s := load(t, dir)
+	for _, task := range []*store.Task{
+		{ID: "c-doing", Title: "Doing a store job", Status: store.StatusDoing, Priority: store.PriorityHigh,
+			Tags: []string{"store"}, Group: "phase-one", Body: "## Context\n\nHalf done.\n"},
+		{ID: "d-blocked", Title: "Blocked on cli", Status: store.StatusBlocked, Priority: store.PriorityLow,
+			Group: "phase-one"},
+		{ID: "e-todo", Title: "Todo from cli", Status: store.StatusTodo, Priority: store.PriorityNormal,
+			Tags: []string{"cli", "store"}, Group: "phase-one", Body: "## Context\n\nReady for the store.\n"},
+	} {
+		task.Created, task.Updated = fixedNow, fixedNow
+		if err := s.AddTask(task); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// taskIDs renders a list's ids, so an assertion reads as the set the filter should return.
+func taskIDs(tasks []store.TaskJSON) string {
+	ids := make([]string, len(tasks))
+	for i, task := range tasks {
+		ids[i] = task.ID
+	}
+	return strings.Join(ids, ",")
+}
+
+func TestTasksListFilters(t *testing.T) {
+	c := newClient(t, filterStore(t))
+
+	tests := []struct {
+		name string
+		args map[string]any
+		want string
+	}{
+		{"priority", map[string]any{"priority": 1}, "c-doing"},
+		{"one status as a string", map[string]any{"status": "doing"}, "c-doing"},
+		{"one status as a list", map[string]any{"status": []string{"blocked"}}, "d-blocked"},
+		{"repeatable status", map[string]any{"status": []string{"todo", "blocked"}}, "b-todo,d-blocked,e-todo"},
+		{"every tag must match", map[string]any{"tags": []string{"store", "cli"}}, "e-todo"},
+		{"tags normalise", map[string]any{"tags": []string{" CLI "}}, "b-todo,e-todo"},
+		{"combined", map[string]any{
+			"status": []string{"todo", "doing"}, "priority": 2, "tags": []string{"store"},
+		}, "e-todo"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var tasks []store.TaskJSON
+			c.toolJSON("tasks_list", tc.args, &tasks)
+			if got := taskIDs(tasks); got != tc.want {
+				t.Errorf("ids = %q, want %q", got, tc.want)
+			}
+			for _, task := range tasks {
+				if task.Body != nil {
+					t.Errorf("%s carries a body without full", task.ID)
+				}
+			}
+		})
+	}
+
+	// A null argument is an absent one, the way it reads in JSON.
+	var tasks []store.TaskJSON
+	c.toolJSON("tasks_list", map[string]any{"status": nil, "tags": nil}, &tasks)
+	if len(tasks) != 5 {
+		t.Errorf("a null status filtered to %d tasks, want all five", len(tasks))
+	}
+
+	c.toolJSON("tasks_list", map[string]any{"priority": 1, "full": true}, &tasks)
+	if len(tasks) != 1 || tasks[0].Body == nil || *tasks[0].Body != "## Context\n\nHalf done.\n" {
+		t.Errorf("priority with full = %+v, want c-doing's body", tasks)
+	}
+
+	for _, tc := range []struct {
+		args map[string]any
+		want string
+	}{
+		{map[string]any{"priority": 9}, "priority must be 1, 2 or 3"},
+		{map[string]any{"status": "finished"}, `unknown status "finished"`},
+		{map[string]any{"status": []string{"todo", "finished"}}, `unknown status "finished"`},
+		{map[string]any{"tags": []string{"  "}}, "empty tag"},
+	} {
+		if msg := c.toolFails("tasks_list", tc.args); !strings.Contains(msg, tc.want) {
+			t.Errorf("error = %q, want it to contain %q", msg, tc.want)
+		}
+	}
+}
+
+func TestTasksSearchFilters(t *testing.T) {
+	c := newClient(t, filterStore(t))
+
+	tests := []struct {
+		name string
+		args map[string]any
+		want string
+	}{
+		{"query only", map[string]any{"query": "store"}, "c-doing,e-todo,a-done"},
+		{"tags", map[string]any{"query": "store", "tags": []string{"cli"}}, "e-todo"},
+		{"priority", map[string]any{"query": "store", "priority": 1}, "c-doing"},
+		{"repeatable status", map[string]any{"query": "cli", "status": []string{"todo", "blocked"}}, "e-todo,d-blocked,b-todo"},
+		{"combined", map[string]any{
+			"query": "cli", "status": []string{"todo"}, "priority": 2, "tags": []string{"store"}, "limit": 1,
+		}, "e-todo"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var tasks []store.TaskJSON
+			c.toolJSON("tasks_search", tc.args, &tasks)
+			if got := taskIDs(tasks); got != tc.want {
+				t.Errorf("ids = %q, want %q", got, tc.want)
+			}
+			for _, task := range tasks {
+				if task.Body != nil {
+					t.Errorf("%s carries a body without full", task.ID)
+				}
+			}
+		})
+	}
+
+	var tasks []store.TaskJSON
+	c.toolJSON("tasks_search", map[string]any{"query": "store", "tags": []string{"cli"}, "full": true}, &tasks)
+	if len(tasks) != 1 || tasks[0].Body == nil || *tasks[0].Body != "## Context\n\nReady for the store.\n" {
+		t.Errorf("search with full = %+v, want e-todo's body", tasks)
+	}
+
+	for _, tc := range []struct {
+		args map[string]any
+		want string
+	}{
+		{map[string]any{"query": "store", "priority": 9}, "priority must be 1, 2 or 3"},
+		{map[string]any{"query": "store", "status": "finished"}, `unknown status "finished"`},
+		{map[string]any{"query": "store", "tags": []string{""}}, "empty tag"},
+	} {
+		if msg := c.toolFails("tasks_search", tc.args); !strings.Contains(msg, tc.want) {
+			t.Errorf("error = %q, want it to contain %q", msg, tc.want)
+		}
+	}
+}
+
+func TestTasksNextFilters(t *testing.T) {
+	c := newClient(t, filterStore(t))
+
+	var tasks []store.TaskJSON
+	c.toolJSON("tasks_next", map[string]any{}, &tasks)
+	if got := taskIDs(tasks); got != "b-todo,e-todo" {
+		t.Fatalf("next = %q, want the two ready tasks", got)
+	}
+
+	c.toolJSON("tasks_next", map[string]any{"tags": []string{"store"}}, &tasks)
+	if got := taskIDs(tasks); got != "e-todo" {
+		t.Errorf("next with tags = %q, want e-todo", got)
+	}
+
+	c.toolJSON("tasks_next", map[string]any{"tags": []string{"CLI"}, "limit": 1, "full": true}, &tasks)
+	if len(tasks) != 1 || tasks[0].ID != "b-todo" || tasks[0].Body == nil {
+		t.Errorf("next with tags, limit and full = %+v", tasks)
+	}
+
+	if msg := c.toolFails("tasks_next", map[string]any{"tags": []string{" "}}); !strings.Contains(msg, "empty tag") {
+		t.Errorf("error = %q, want it to refuse an empty tag", msg)
+	}
+}

@@ -61,7 +61,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | index-refresh | Managed block rendering and refresh | done |
 | line-endings | Line endings survive a rewrite | done |
 | mcp-docs | MCP configuration and pi skill | done |
-| mcp-filters | MCP filters — parity with the CLI filters | todo |
+| mcp-filters | MCP filters — parity with the CLI filters | done |
 | mcp-group-close | MCP group close — close a group through its exit review | done |
 | mcp-group-get | MCP group show — read a group index | done |
 | mcp-group-review | MCP group review — open the exit review | done |
@@ -69,6 +69,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | mcp-group-update | MCP group update — write a group's index | done |
 | mcp-rm | MCP rm — delete a task | done |
 | mcp-server | MCP server over the store | done |
+| one-rule-for-tags | One rule for tags | todo |
 | phase-1-exit-review | Exit review — phase 1 against its spec | todo |
 | readme | README front page | todo |
 | refusal-wording-names-a-flag-the-tools-do-not-have | Refusal wording names a flag the tools do not have | done |

@@ -184,6 +184,15 @@ var toolSpecs = []toolSpec{
 		run: updateGroup,
 	},
 	{
+		name:        "tasks_group_status",
+		description: "Set a group's status to planned, active or dropped; a done group reopens as active. done belongs to tasks_group_close, which checks the exit review and the criteria. Only the status and updated change.",
+		schema: object(map[string]any{
+			"group":  str("Group directory or name; empty is the project root, which is refused"),
+			"status": str("planned, active or dropped; a done group accepts active"),
+		}, "group", "status"),
+		run: setGroupStatus,
+	},
+	{
 		name:        "tasks_group_review",
 		description: "Open a group's next exit review: the criteria as copied, a findings table and the verdict rule. Refused while a review is open, or on a done or dropped group.",
 		schema:      object(map[string]any{"group": str("Group directory or name")}, "group"),
@@ -629,13 +638,38 @@ func updateGroup(s *Server, raw json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("kind is fixed at creation; create a new group with tasks_group_add")
 	}
 	if a.Status != nil {
-		return nil, fmt.Errorf("status is not changed here; a done group is closed with tasks_group_close, and no other transition has a tool yet")
+		if *a.Status == string(store.GroupDone) {
+			return nil, fmt.Errorf("status is not changed here; a done group is closed with tasks_group_close")
+		}
+		return nil, fmt.Errorf("status is not changed here; use tasks_group_status, and close a group with tasks_group_close")
 	}
 	st, err := s.load()
 	if err != nil {
 		return nil, err
 	}
 	g, err := st.UpdateGroup(a.Group, store.GroupUpdate{Title: a.Title, Order: a.Order, Body: a.Body}, s.now())
+	if err != nil {
+		return nil, err
+	}
+	return store.NewGroupJSON(st, g, true), nil
+}
+
+// setGroupStatus changes a group's status through the store's own rule and refusals, so the tool
+// cannot mark a group done around its exit review or write a status the format does not have.
+func setGroupStatus(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		Group  string `json:"group"`
+		Status string `json:"status"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	// An empty group is the project root, which the store refuses: it has no status to change.
+	g, err := st.SetGroupStatus(a.Group, store.GroupStatus(a.Status), s.now())
 	if err != nil {
 		return nil, err
 	}

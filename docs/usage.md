@@ -168,6 +168,12 @@ case-insensitively; any other prose is ignored.
 Tasks: `todo` → `doing` → `done`. `blocked` and `dropped` are reachable from any state.
 Transitions are not enforced; `atm check` only validates that the value is known.
 
+Groups: `tasks_group_status` (and the store rule behind it) sets `planned`, `active` or
+`dropped`, and reopens a `done` group as `active` when scope comes back. `done` is not settable
+there: `tasks_group_close` owns it, because closing checks the tasks, the exit review and the
+criteria. A reopen leaves the existing checks in place — a reopened group whose tasks are all
+closed is reported as ready for review, which is what it is.
+
 ### 4.4 Ids and slugs
 
 A slug is lowercase ASCII letters, digits and single dashes, at most 60 characters, no leading
@@ -298,8 +304,9 @@ closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 - `check` applies the same rules in reverse: a group marked `done` that does not satisfy them is
   a finding, and a group with no open tasks that is not yet `done` is reported as ready for
   review or close. A hand-edited status therefore cannot slip through the gate.
-- Closing is not a promise that the group cannot be reopened: edit the status and add tasks when
-  scope returns. The tool does not hide history.
+- `tasks_group_status` reopens a `done` group as `active` when scope returns; add the tasks and
+  work the group again. Dropping a group that will not happen is the same call with `dropped`.
+  The tool does not hide history, and none of this touches the review or the criteria.
 
 ## 6. Managed blocks
 
@@ -418,6 +425,7 @@ repository or pass `--dir`. Logs go to stderr.
 | `tasks_group_add` | `name`, `kind`, `title?`, `parent?`, `order?` |
 | `tasks_group_get` | `group` |
 | `tasks_group_update` | `group`, `title?`, `order?`, `body?` |
+| `tasks_group_status` | `group`, `status` |
 | `tasks_group_review` | `group` |
 | `tasks_group_close` | `group` |
 | `tasks_index` | `group?` |
@@ -434,10 +442,16 @@ prints the object `atm group show --json` prints, the task table inside the body
 stores a task's body, empty included; the body is the H1 and the sections, written verbatim, and
 the title is read back from the first H1, so the file and the answer cannot disagree. The managed
 blocks survive a body rewrite and are rendered fresh, and the parent index is refreshed because
-the table above sorts by `order`. `kind` and any `status` are refused: the kind is fixed at
-creation (`tasks_group_add`), and a done group is closed with `tasks_group_close` while the other
-transitions have no tool yet. An unknown group, an empty update and an empty title are tool
-errors that write nothing.
+the table above sorts by `order`. `kind` and `status` are refused here: the kind is fixed at
+creation (`tasks_group_add`), and the status belongs to `tasks_group_status` (or, for `done`,
+`tasks_group_close`). An unknown group, an empty update and an empty title are tool errors that
+write nothing.
+`tasks_group_status` takes `group` and `status` and sets `planned`, `active` or `dropped`; a
+`done` group accepts `active` and nothing else, which is how a group is reopened. `done` is not
+settable here — the refusal names `tasks_group_close`, which checks the tasks, the newest exit
+review and the criteria — and an unknown status or the project root is refused with nothing
+written. Only the status and `updated` change, and then the parent index is refreshed, because
+its table lists the status.
 `tasks_group_review` opens the group's next exit review through the same rule as
 `atm group review`: the id follows the group, every other task is a dependency, the criteria are
 copied into the body with the findings table and the verdict rule, and an open review, a `done`

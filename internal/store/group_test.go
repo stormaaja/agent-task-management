@@ -327,3 +327,140 @@ func TestUpdateGroupRefuses(t *testing.T) {
 		t.Error("a refused update wrote the file")
 	}
 }
+
+// TestSetGroupStatusRefuses names what a status change will not do: an unknown group, the project
+// root, done, and a status that is not one.
+func TestSetGroupStatusRefuses(t *testing.T) {
+	s := groupStore(t)
+	if _, err := s.SetGroupStatus("nope", GroupActive, groupNow); !errors.As(err, new(*NotFound)) {
+		t.Errorf("unknown group: err = %v, want a NotFound", err)
+	}
+	if _, err := s.SetGroupStatus("", GroupActive, groupNow); err == nil {
+		t.Error("the project root changed status")
+	}
+	if _, err := s.SetGroupStatus("phase-one", GroupDone, groupNow); err == nil ||
+		!strings.Contains(err.Error(), "tasks_group_close") {
+		t.Errorf("done: err = %v, want a refusal naming tasks_group_close", err)
+	}
+	if _, err := s.SetGroupStatus("phase-one", GroupStatus("finished"), groupNow); err == nil {
+		t.Error("an unknown status was accepted")
+	}
+}
+
+// TestSetGroupStatusWalksTheTransitions walks a planned group through every status a group can
+// set, checking the file each time and that nothing but the status moved.
+func TestSetGroupStatusWalksTheTransitions(t *testing.T) {
+	s := groupStore(t)
+	if _, err := s.CreateGroup("phase-two", "phase", "", "", 2, groupNow); err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	start := *s.Group("phase-two")
+	root := filepath.Join(s.Dir, "index.md")
+
+	for i, want := range []GroupStatus{GroupActive, GroupDropped, GroupPlanned, GroupActive} {
+		now := groupNow.Add(time.Duration(i+1) * time.Hour)
+		g, err := s.SetGroupStatus("phase-two", want, now)
+		if err != nil {
+			t.Fatalf("SetGroupStatus(%s): %v", want, err)
+		}
+		if g.Status != want {
+			t.Errorf("status = %q, want %q", g.Status, want)
+		}
+		if !g.Updated.Equal(now) {
+			t.Errorf("updated = %v, want the injected clock", g.Updated)
+		}
+		if g.Title != start.Title || g.Kind != start.Kind || g.Order != start.Order ||
+			!g.Created.Equal(start.Created) || g.Body != start.Body {
+			t.Errorf("a status change moved another field: %+v", g)
+		}
+
+		onDisk := reload(t, s)
+		if got := onDisk.Group("phase-two"); got.Status != want {
+			t.Errorf("file status = %q, want %q", got.Status, want)
+		}
+		if findings := onDisk.Check(); len(findings) != 0 {
+			t.Errorf("store after %s has findings: %v", want, findings)
+		}
+		parent, err := os.ReadFile(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if row := "| phase-two | phase | " + string(want) + " |"; !strings.Contains(string(parent), row) {
+			t.Errorf("parent index does not show %q:\n%s", row, parent)
+		}
+	}
+}
+
+// closeableGroupStore is exitStore with the exit review already done: a group every CloseGroup
+// rule accepts, so a status test can close it and reopen it.
+func closeableGroupStore(t *testing.T) *Store {
+	t.Helper()
+	s := exitStore(t)
+	writeFile(t, filepath.Join(s.Dir, "phase-one", "phase-one-exit-review.md"),
+		checkTaskSrc("phase-one-exit-review", "done", ""))
+	s = reload(t, s)
+	refreshAll(t, s)
+	return reload(t, s)
+}
+
+// TestSetGroupStatusReopensADoneGroup closes a group through its exit review, reopens it as
+// active, and checks what the store says about the result: the finding for a group whose tasks
+// are all closed stays, and a new open task clears it.
+func TestSetGroupStatusReopensADoneGroup(t *testing.T) {
+	s := closeableGroupStore(t)
+
+	if _, err := s.CloseGroup("phase-one", exitNow); err != nil {
+		t.Fatalf("CloseGroup: %v", err)
+	}
+	if got := reload(t, s).Group("phase-one"); got.Status != GroupDone {
+		t.Fatalf("status = %q, want done", got.Status)
+	}
+
+	// A planned status after done is refused, and the refusal writes nothing.
+	reopened := groupNow.Add(2 * time.Hour)
+	done := reload(t, s)
+	before := groupDoc(t, done.Group("phase-one"))
+	_, err := done.SetGroupStatus("phase-one", GroupPlanned, reopened)
+	if err == nil {
+		t.Fatal("a done group was replanned")
+	}
+	if !strings.Contains(err.Error(), "way back is active") {
+		t.Errorf("error = %v, want it to name the way back", err)
+	}
+	if after := groupDoc(t, done.Group("phase-one")); after != before {
+		t.Error("a refused status change wrote the file")
+	}
+
+	// Reopening a done group whose tasks are all closed leaves the ready-for-review finding.
+	g, err := done.SetGroupStatus("phase-one", GroupActive, reopened)
+	if err != nil {
+		t.Fatalf("SetGroupStatus(active): %v", err)
+	}
+	if g.Status != GroupActive || !g.Updated.Equal(reopened) {
+		t.Errorf("reopened = %+v", g)
+	}
+	onDisk := reload(t, done)
+	if got := onDisk.Group("phase-one"); got.Status != GroupActive {
+		t.Errorf("file status = %q, want active", got.Status)
+	}
+	assertFindings(t, onDisk.Check(),
+		filepath.Join(s.Dir, "phase-one", "index.md")+": no open tasks; ready for review or close")
+
+	// A transition with an open task is clean: add one, drop the group, bring it back.
+	writeFile(t, filepath.Join(s.Dir, "phase-one", "b-task.md"), checkTaskSrc("b-task", "todo", ""))
+	onDisk = reload(t, s)
+	refreshAll(t, onDisk)
+	onDisk = reload(t, s)
+	for _, want := range []GroupStatus{GroupDropped, GroupActive} {
+		if _, err := onDisk.SetGroupStatus("phase-one", want, reopened); err != nil {
+			t.Fatalf("SetGroupStatus(%s) with an open task: %v", want, err)
+		}
+		onDisk = reload(t, onDisk)
+		if got := onDisk.Group("phase-one"); got.Status != want {
+			t.Errorf("file status = %q, want %q", got.Status, want)
+		}
+		if findings := onDisk.Check(); len(findings) != 0 {
+			t.Errorf("group %s with an open task has findings: %v", want, findings)
+		}
+	}
+}

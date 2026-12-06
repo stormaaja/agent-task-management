@@ -276,7 +276,8 @@ func TestToolsList(t *testing.T) {
 	want := []string{
 		"tasks_list", "tasks_search", "tasks_get", "tasks_add", "tasks_update", "tasks_move",
 		"tasks_rm", "tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_get", "tasks_group_update",
-		"tasks_group_review", "tasks_group_close", "tasks_index", "tasks_check",
+		"tasks_group_status", "tasks_group_review", "tasks_group_close", "tasks_index",
+		"tasks_check",
 	}
 	got := make([]string, len(result.Tools))
 	for i, tool := range result.Tools {
@@ -788,7 +789,7 @@ func TestTasksGroupUpdateRefuses(t *testing.T) {
 		{"empty update", map[string]any{"group": "phase-one"}, "nothing to change"},
 		{"empty title", map[string]any{"group": "phase-one", "title": "  "}, "title cannot be empty"},
 		{"done status", map[string]any{"group": "phase-one", "status": "done"}, "tasks_group_close"},
-		{"other status", map[string]any{"group": "phase-one", "status": "active"}, "no other transition"},
+		{"other status", map[string]any{"group": "phase-one", "status": "active"}, "tasks_group_status"},
 		{"kind", map[string]any{"group": "phase-one", "kind": "sprint"}, "tasks_group_add"},
 	}
 	for _, tc := range cases {
@@ -1186,4 +1187,79 @@ func snapshot(t *testing.T, dir string) string {
 		t.Fatal(err)
 	}
 	return b.String()
+}
+
+// TestTasksGroupStatus walks the statuses a tool can set, checks the file and the parent table,
+// then reopens a group that went through its exit review.
+func TestTasksGroupStatus(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	for _, want := range []string{"active", "planned", "dropped"} {
+		var group store.GroupJSON
+		c.toolJSON("tasks_group_status", map[string]any{"group": "phase-one", "status": want}, &group)
+		if group.Status != want || group.Kind != "phase" {
+			t.Errorf("group after %s = %+v", want, group)
+		}
+		parent, err := os.ReadFile(filepath.Join(dir, "index.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if row := "| phase-one | phase | " + want + " |"; !strings.Contains(string(parent), row) {
+			t.Errorf("parent index does not show %q:\n%s", row, parent)
+		}
+	}
+	if findings := load(t, dir).Check(); len(findings) != 0 {
+		t.Errorf("store after the transitions has findings: %v", findings)
+	}
+}
+
+// TestTasksGroupStatusReopens closes a group, reopens it with the tool and checks that the tool
+// and the store agree on what a reopen leaves behind.
+func TestTasksGroupStatusReopens(t *testing.T) {
+	dir := closeableStore(t)
+	c := newClient(t, dir)
+
+	var group store.GroupJSON
+	c.toolJSON("tasks_group_close", map[string]any{"group": "sprint-1"}, &group)
+	c.toolJSON("tasks_group_close", map[string]any{"group": "phase-one"}, &group)
+	if group.Status != "done" {
+		t.Fatalf("status = %q, want done", group.Status)
+	}
+	c.toolJSON("tasks_group_status", map[string]any{"group": "phase-one", "status": "active"}, &group)
+	if group.Status != "active" {
+		t.Errorf("reopened = %+v", group)
+	}
+	if findings := load(t, dir).Check(); len(findings) != 1 ||
+		!strings.Contains(findings[0].Msg, "no open tasks; ready for review or close") {
+		t.Errorf("findings after a reopen = %v, want the ready-for-review one", findings)
+	}
+}
+
+func TestTasksGroupStatusRefuses(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	before := snapshot(t, dir)
+	cases := []struct {
+		name string
+		args map[string]any
+		want string
+	}{
+		{"unknown group", map[string]any{"group": "nope", "status": "active"}, "no group"},
+		{"empty group", map[string]any{"group": "", "status": "active"}, "project root"},
+		{"done", map[string]any{"group": "phase-one", "status": "done"}, "tasks_group_close"},
+		{"unknown status", map[string]any{"group": "phase-one", "status": "finished"}, "not a group status"},
+		{"missing status", map[string]any{"group": "phase-one"}, "not a group status"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if msg := c.toolFails("tasks_group_status", tc.args); !strings.Contains(msg, tc.want) {
+				t.Errorf("error = %q, want it to contain %q", msg, tc.want)
+			}
+		})
+	}
+	if after := snapshot(t, dir); after != before {
+		t.Error("a refused status change wrote the store")
+	}
 }

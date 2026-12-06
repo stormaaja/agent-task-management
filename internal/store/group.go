@@ -251,6 +251,42 @@ func exitReviewBody(g *Group) string {
 	return b.String()
 }
 
+// SetGroupStatus sets the status of a group to planned, active or dropped. done is refused: it
+// belongs to CloseGroup, which checks the exit review and the criteria, so a group cannot be
+// finished by a status call. A done group accepts active and nothing else: reopening is the way
+// back from a close, and the refusal names it. Only the status and updated are written, then the
+// parent index is refreshed, because its table lists the status.
+func (s *Store) SetGroupStatus(name string, status GroupStatus, now time.Time) (*Group, error) {
+	g, err := s.group(name)
+	if err != nil {
+		return nil, err
+	}
+	if g.Dir == "" {
+		return nil, conflictf("the project root cannot change status")
+	}
+	if status == GroupDone {
+		return nil, conflictf("status done is not set here; the exit review and tasks_group_close own it (atm group close %s)", g.Dir)
+	}
+	if !status.Valid() {
+		return nil, fmt.Errorf("status %q is not a group status: planned, active, dropped", status)
+	}
+	if g.Status == GroupDone && status != GroupActive {
+		return nil, conflictf("group %q is done; the way back is active", g.Dir)
+	}
+	if g.Status == status {
+		return g, nil
+	}
+	g.Status = status
+	g.Updated = now
+	if err := writeFileAtomic(g.Path, g.Render()); err != nil {
+		return nil, fmt.Errorf("group status: %w", err)
+	}
+	if err := s.refreshIndexes(parentDir(g.Dir)); err != nil {
+		return g, err
+	}
+	return g, nil
+}
+
 // CloseGroup marks the group done, if every task is closed, the newest exit review is done and
 // the exit criteria are checked. A refusal writes nothing and names every reason. On success the
 // parent's table is refreshed, since it lists the group's status.

@@ -69,7 +69,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | mcp-group-update | MCP group update — write a group's index | done |
 | mcp-rm | MCP rm — delete a task | done |
 | mcp-server | MCP server over the store | done |
-| one-rule-for-tags | One rule for tags | todo |
+| one-rule-for-tags | One rule for tags | doing |
 | phase-1-exit-review | Exit review — phase 1 against its spec | todo |
 | readme | README front page | todo |
 | refusal-wording-names-a-flag-the-tools-do-not-have | Refusal wording names a flag the tools do not have | done |

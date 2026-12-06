@@ -264,7 +264,7 @@ func (f filters) apply(q *store.Query) error {
 		}
 		statuses = append(statuses, status)
 	}
-	tags, err := parseTags(f.Tags)
+	tags, err := store.FilterTags(f.Tags)
 	if err != nil {
 		return err
 	}
@@ -560,7 +560,7 @@ func nextTasks(s *Server, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	tags, err := parseTags(a.Tags)
+	tags, err := store.FilterTags(a.Tags)
 	if err != nil {
 		return nil, err
 	}
@@ -838,23 +838,6 @@ func parseStatus(v string) (store.Status, error) {
 		return "", fmt.Errorf("unknown status %q", v)
 	}
 	return status, nil
-}
-
-// parseTags normalises the tags the way the CLI's --tag does: lowercase and trimmed, and an
-// empty tag is refused rather than turned into a filter that matches nothing.
-func parseTags(tags []string) ([]string, error) {
-	out := make([]string, 0, len(tags))
-	for _, tag := range tags {
-		tag = strings.ToLower(strings.TrimSpace(tag))
-		if tag == "" {
-			return nil, fmt.Errorf("empty tag")
-		}
-		out = append(out, tag)
-	}
-	if len(out) == 0 {
-		return nil, nil
-	}
-	return out, nil
 }
 
 // parsePriority validates a priority filter. 0 is "no filter", which is the absent argument and

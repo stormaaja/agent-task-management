@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -157,6 +158,28 @@ func TestNextSkipsADependencyThatIsNotDone(t *testing.T) {
 	s := mustLoad(t, dir)
 	if got := s.Next(Query{}, 0); len(got) != 0 {
 		t.Errorf("Next() = %v, want none: a is open and c's dependency is missing", ids(got))
+	}
+}
+
+// TestTagRules keeps the filter rule and the write rule in view together: a filter refuses an
+// empty tag because it would match nothing, a write drops one because there it means the field
+// was left blank. The difference is deliberate, so it is stated twice.
+func TestTagRules(t *testing.T) {
+	got, err := FilterTags([]string{" Store ", "CLI"})
+	if err != nil {
+		t.Fatalf("FilterTags() error = %v", err)
+	}
+	if want := []string{"store", "cli"}; !equalStrings(got, want) {
+		t.Errorf("FilterTags() = %v, want %v", got, want)
+	}
+	if got, err := FilterTags(nil); err != nil || got != nil {
+		t.Errorf("FilterTags(nil) = %v, %v, want nil, nil", got, err)
+	}
+	if _, err := FilterTags([]string{"store", "  "}); !errors.Is(err, ErrEmptyTag) {
+		t.Errorf("FilterTags(empty) error = %v, want ErrEmptyTag", err)
+	}
+	if got, want := NormalizeTags([]string{" Store ", "", "CLI", "store"}), []string{"cli", "store"}; !equalStrings(got, want) {
+		t.Errorf("NormalizeTags() = %v, want %v: the write rule drops an empty tag", got, want)
 	}
 }
 

@@ -54,14 +54,14 @@ func (f *filter) statusFlag(defs map[string]flagDef) map[string]flagDef {
 	return defs
 }
 
-// tagFlag adds --tag.
+// tagFlag adds --tag. The rule lives in the store, so the CLI and the MCP tools cannot drift.
 func (f *filter) tagFlag(defs map[string]flagDef) map[string]flagDef {
 	defs["--tag"] = flagDef{value: true, set: func(v string) error {
-		tag := strings.ToLower(strings.TrimSpace(v))
-		if tag == "" {
+		tags, err := store.FilterTags([]string{v})
+		if err != nil {
 			return failf(ExitUsage, "empty --tag")
 		}
-		f.tags = append(f.tags, tag)
+		f.tags = append(f.tags, tags...)
 		return nil
 	}}
 	return defs

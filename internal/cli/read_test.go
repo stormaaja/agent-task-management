@@ -115,6 +115,17 @@ func TestListFilters(t *testing.T) {
 	}
 }
 
+func TestListRefusesAnEmptyTag(t *testing.T) {
+	h := readStore(t)
+	_, stderr, code := h.run("list", "--tag", "  ")
+	if code != cli.ExitUsage {
+		t.Fatalf("code = %d, want %d", code, cli.ExitUsage)
+	}
+	if !strings.Contains(stderr, "empty --tag") {
+		t.Errorf("stderr = %q, want an empty-tag usage error", stderr)
+	}
+}
+
 func TestListUnknownGroup(t *testing.T) {
 	h := readStore(t)
 	_, stderr, code := h.run("list", "--group", "nope")

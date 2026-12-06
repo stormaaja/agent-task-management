@@ -1,9 +1,31 @@
 package store
 
 import (
+	"errors"
 	"sort"
 	"strings"
 )
+
+// ErrEmptyTag is what FilterTags returns for an empty tag.
+var ErrEmptyTag = errors.New("empty tag")
+
+// FilterTags normalises a tag filter: lowercase and trimmed, and an empty tag is refused
+// because a filter that matches nothing is a mistake, not a query. Writing a task drops an empty
+// tag instead — see NormalizeTags — because there it means the field was left blank.
+func FilterTags(tags []string) ([]string, error) {
+	if len(tags) == 0 {
+		return nil, nil
+	}
+	out := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		tag = strings.ToLower(strings.TrimSpace(tag))
+		if tag == "" {
+			return nil, ErrEmptyTag
+		}
+		out = append(out, tag)
+	}
+	return out, nil
+}
 
 // Query is the filter that list, search and next share: the groups and fields a task must
 // match. The zero value matches every task.

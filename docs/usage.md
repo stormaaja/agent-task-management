@@ -185,7 +185,8 @@ is known and reports a `done` task whose `## Acceptance` boxes are still uncheck
 
 A task in `review` is open, not ready: `next` never offers it, a dependency on it is unmet, its
 group is not ready for its exit review, and `check` reports a `done` task whose `## Acceptance`
-boxes are still unchecked, so a verdict cannot be recorded before the evidence is. `next` names
+boxes are still unchecked, so a task's verdict cannot be recorded before the evidence is (an exit
+review is gated by `group close`, not by an `## Acceptance` section). `next` names
 such a task in a hint instead, and `list --status review` finds them all. Exit reviews are created
 in `review`; closing one is `update ID --status done`, which `group close` then requires.
 

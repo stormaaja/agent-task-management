@@ -195,8 +195,8 @@ waiting for a verdict is not. The dogfood tagged such tasks `todo` plus `review`
 tag convention working but left them in `next` and in every readiness filter. `review` sits
 between `doing` and `done` against a verdict, not between `todo` and `doing`: the task stays
 open, `next` never offers it, a dependency on it stays unmet, and `check` reports a `done` task
-whose `## Acceptance` boxes are still unchecked, so the verdict cannot be recorded before the
-evidence is. Exit reviews are created in `review`, without the `review` tag the dogfood used as
+whose `## Acceptance` boxes are still unchecked, so a task's verdict cannot be recorded before
+the evidence is; an exit review's gate is `group close`. Exit reviews are created in `review`, without the `review` tag the dogfood used as
 a stand-in.
 
 **Groups carry no `owner` or `starts`/`ends`.** Those are assignment and scheduling, which §10

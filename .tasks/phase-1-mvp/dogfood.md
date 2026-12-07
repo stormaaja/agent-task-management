@@ -6,7 +6,7 @@ priority: 2
 tags: [docs, dogfood]
 deps: [check-command, cli-writes, group-commands, group-exit]
 created: 2026-12-04T13:05:00Z
-updated: 2026-12-07T08:18:19Z
+updated: 2026-12-07T08:32:19Z
 ---
 
 ## Context
@@ -23,7 +23,7 @@ ones.
       `make check`, review, commit, close.
 - [x] `atm check` reports no findings on this repository and its exit code gates the pre-commit
       hook or the make target.
-- [ ] The phase is closed the intended way: the exit review is `done`, its findings recorded, and
+- [x] The phase is closed the intended way: the exit review is `done`, its findings recorded, and
       `atm group close phase-1-mvp` succeeds.
 - [x] `docs/development.md` and `AGENTS.md` are corrected where the dogfood showed they were
       wrong.
@@ -52,3 +52,9 @@ What hurt, and what changed:
 - A `dropped` dependency leaves a task unready forever (`Ready` wants `done`), so a task another
   one depends on cannot be dropped — it has to be done. That is why this task's item 4 is
   ticked after the close, and why the hand-made review is worked rather than dropped.
+- The exit review loop paid for itself twice: the first review caught the untested `atm mcp`
+  command, and creating the second one exposed the truncated-criteria bug. Working a review
+  rather than trusting the task list is what found both.
+- `./atm` is a stale build artifact; the first regenerated review still carried the bug because
+  the binary predated the fix. The gate is safe (`make check` uses `go run`), but a manual
+  `./atm` needs `make build` first.

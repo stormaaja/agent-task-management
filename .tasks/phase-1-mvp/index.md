@@ -78,6 +78,6 @@ After this phase, the remaining phases are created and tracked with the tool its
 | stale-status-lines-in-usage-and-the-project-index | Stale status lines in usage and the project index | done |
 | store-layout | Store resolution, group indexes and loading | done |
 | task-format | Task model, frontmatter and slugs | done |
-| test-the-atm-mcp-command-through-cli-run | Test the atm mcp command through cli.Run | doing |
+| test-the-atm-mcp-command-through-cli-run | Test the atm mcp command through cli.Run | done |
 | title-quoting | Scalars keep their bare form | done |
 <!-- /atm:tasks -->

@@ -408,6 +408,20 @@ updated: 2026-12-04T11:50:01Z
 ` + body
 }
 
+func TestCriteriaSectionKeepsWrappedLines(t *testing.T) {
+	body := "## Exit criteria\n\n" +
+		"- [ ] every command is tested with a temporary\n      directory and an injected clock\n" +
+		"- [x] clean\n\nAfter the list, prose is not a criterion.\n"
+	criteria, unchecked, found := criteriaSection(body)
+	want := []string{"every command is tested with a temporary directory and an injected clock", "clean"}
+	if !found || unchecked != 1 {
+		t.Fatalf("criteriaSection = %v/%d/%v, want 2 criteria, 1 unchecked, found", criteria, unchecked, found)
+	}
+	if !equalStrings(criteria, want) {
+		t.Errorf("criteriaSection = %v, want %v", criteria, want)
+	}
+}
+
 func TestCriteriaSection(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -424,6 +438,7 @@ func TestCriteriaSection(t *testing.T) {
 		{"section ends at a heading", "## Exit criteria\n\n- [ ] one\n\n## Tasks\n\n- [ ] not a criterion\n", 1, true, 1},
 		{"fenced code ignored", "## Exit criteria\n\n```\n- [ ] inside a fence\n```\n\n- [ ] outside\n", 1, true, 1},
 		{"empty section", "## Exit criteria\n\n## Tasks\n", 0, true, 0},
+		{"indented prose after a blank line", "## Exit criteria\n\n- [ ] one\n\n   prose\n", 1, true, 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

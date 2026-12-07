@@ -172,6 +172,20 @@ func TestReviewGroupWithoutCriteriaSaysSo(t *testing.T) {
 	}
 }
 
+func TestReviewGroupCopiesWrappedCriteria(t *testing.T) {
+	s := groupStore(t)
+	writeFile(t, filepath.Join(s.Dir, "phase-one", "index.md"),
+		checkGroupIndexWith("active", "- [ ] long criterion that\n      wraps onto a second line\n"))
+	s = reload(t, s)
+	task, err := s.ReviewGroup("phase-one", exitNow)
+	if err != nil {
+		t.Fatalf("ReviewGroup: %v", err)
+	}
+	if !strings.Contains(task.Body, "long criterion that wraps onto a second line") {
+		t.Errorf("body cut the wrapped criterion:\n%s", task.Body)
+	}
+}
+
 func TestCloseGroupClosesACleanGroup(t *testing.T) {
 	s := exitStore(t)
 	writeFile(t, filepath.Join(s.Dir, "phase-one", "a-task.md"), checkTaskSrc("a-task", "done", ""))

@@ -311,6 +311,7 @@ func exitReviewNumber(id, dir string) (int, bool) {
 // count.
 func criteriaSection(body string) (criteria []string, unchecked int, found bool) {
 	in, fence := false, ""
+	last := -1
 	for _, line := range strings.Split(lfBody(body), "\n") {
 		trimmed := strings.TrimSpace(line)
 		if fence != "" {
@@ -342,9 +343,20 @@ func criteriaSection(body string) (criteria []string, unchecked int, found bool)
 		}
 		if text, checked, ok := boxText(trimmed); ok {
 			criteria = append(criteria, text)
+			last = len(criteria) - 1
 			if !checked {
 				unchecked++
 			}
+			continue
+		}
+		// An indented line under a criterion continues it: the index wraps long criteria, and a
+		// truncated copy cannot be verified. A blank line or a paragraph at the margin ends it.
+		if trimmed == "" {
+			last = -1
+			continue
+		}
+		if last >= 0 && line != trimmed {
+			criteria[last] += " " + trimmed
 		}
 	}
 	return criteria, unchecked, found

@@ -40,11 +40,13 @@ nor MCP. A package that needs a shared JSON shape defines it where the shape liv
 | `make test-race` | `go test -race ./...` |
 | `make lint` | `gofmt -l .` (must print nothing) and `go vet ./...` |
 | `make fmt` | format the tree |
-| `make check` | lint + test-race; the commit gate |
+| `make check` | lint + test-race + `atm check`; the commit gate |
+| `make tasks-check` | `atm check` against this repository's own `.tasks` |
 | `make install-hooks` | point git at `.githooks` |
 
-`make check` is the only gate. If it is red, the commit is blocked — fix the tree, or split the
-work until it is green.
+`make check` is the only gate. It lints, runs the tests under the race detector and validates
+this repository's own `.tasks` with `atm check`, so a stale index blocks the commit. If it is
+red, the commit is blocked — fix the tree, or split the work until it is green.
 
 ## 4. Working a task
 
@@ -129,7 +131,9 @@ Conventional Commits: `type(scope): description`, imperative, lowercase, no trai
 
 - Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `style`, `chore`,
   `revert`.
-- Scopes: `store`, `cli`, `mcp`, `docs`, `build`, `tasks`.
+- Scopes: the package or area the change touches — `store`, `cli`, `mcp`, `docs`, `build`,
+  `tasks` are the usual ones; a page (`readme`, `usage`) or a package name is fine when it says
+  more than the short list does.
 - One logical change per commit; the body carries `Refs: <task-id>` and, when a dependency,
   option or behaviour needed explaining, the reason.
 - A breaking change is `feat(cli)!: ...` or a `BREAKING CHANGE:` footer.

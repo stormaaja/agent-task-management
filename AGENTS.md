@@ -62,7 +62,11 @@ reference and the MCP tools.
 | Path | What |
 | ---- | ---- |
 | `cmd/atm/` | `main`, wires the OS into the CLI |
+| `internal/cli/` | commands, flags and output; calls the store |
+| `internal/store/` | resolution, parsing, writing, index blocks, validation |
+| `internal/mcpserver/` | the `tasks_*` MCP tools over the store |
 | `internal/version/` | version reporting |
+| `integrations/` | the pi and claude-code skills that point an agent at `atm mcp` |
 | `.tasks/` | the project's backlog: `index.md` plus one folder per group |
 | `docs/` | design, development guide, usage reference |
 | `.githooks/pre-commit` | runs `make check` (installed with `make install-hooks`) |

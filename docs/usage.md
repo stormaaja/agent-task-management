@@ -296,7 +296,9 @@ closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 - `group review` creates `NAME-exit-review` with `deps` on every other task in the group; the
   next one is `NAME-exit-review-2`, and so on. It refuses while an exit-review task is open. The
   task's body carries the criteria as copied when it was created (the index stays authoritative),
-  a findings table and the verdict rule.
+  a findings table and the verdict rule. A task counts as an exit review only when its id matches
+  that prefix: a hand-written task that merely reads like one is an ordinary task, and it blocks
+  `group close` like any other open task.
 - The review task verifies each exit criterion against the implementation, records evidence and
   a `GREEN` or `BLOCKED` verdict in its body, and creates follow-up tasks for anything that
   failed. It does not fix code itself.

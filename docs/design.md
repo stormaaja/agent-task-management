@@ -179,8 +179,8 @@ The MVP is one phase, built in five milestones. The tasks live in
 | M4 MCP | `internal/mcpserver` over the store, tool set, instructions, config docs |
 | M5 dogfood | create the remaining phase's tasks with `atm`, README, pi skill, end-to-end pass |
 
-Every milestone is test-first: `make check` (gofmt, `go vet`, `go test -race`) must be green
-before a commit.
+Every milestone is test-first: `make check` (gofmt, `go vet`, `go test -race`, `atm check`) must
+be green before a commit.
 
 ## 12. Open questions
 

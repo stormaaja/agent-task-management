@@ -5,7 +5,7 @@ GO ?= go
 BIN := atm
 UNFORMATTED := $(shell gofmt -l .)
 
-.PHONY: help build install test test-race lint fmt check install-hooks clean
+.PHONY: help build install test test-race lint fmt check tasks-check install-hooks clean
 
 help:
 	@echo "make build          build ./atm"
@@ -14,7 +14,8 @@ help:
 	@echo "make test-race      go test -race ./..."
 	@echo "make lint           gofmt -l . (must be empty) + go vet ./..."
 	@echo "make fmt            format the tree"
-	@echo "make check          lint + test-race -- the pre-commit gate"
+	@echo "make check          lint + test-race + tasks-check -- the pre-commit gate"
+	@echo "make tasks-check    atm check: validate this repository's own .tasks"
 	@echo "make install-hooks  point git at .githooks (core.hooksPath)"
 
 build:
@@ -36,7 +37,10 @@ lint:
 fmt:
 	$(GO) fmt ./...
 
-check: lint test-race
+check: lint test-race tasks-check
+
+tasks-check:
+	$(GO) run ./cmd/atm --dir .tasks check
 
 install-hooks:
 	git config core.hooksPath .githooks

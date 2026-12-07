@@ -1,6 +1,7 @@
 #!/bin/sh
-# Pre-commit gate: `make check` (gofmt + go vet + go test -race). There is no CI server, so this
-# hook is the loop that stops a broken tree from being committed.
+# Pre-commit gate: `make check` (gofmt + go vet + go test -race + `atm check`). There is no CI
+# server, so this hook is the loop that stops a broken tree or a stale index from being
+# committed.
 #
 # Installed by `make install-hooks` (which sets core.hooksPath .githooks); git itself is the
 # only mechanism -- no hook framework, no extra dependency.

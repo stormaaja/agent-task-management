@@ -135,6 +135,73 @@ func TestNextHintsTasksInReview(t *testing.T) {
 	}
 }
 
+// TestNextTagNarrowsHints pins the two filters next accepts against the hints it prints: --tag
+// narrows the task hints because a tag is a property of a task, --group narrows both, and a group
+// hint survives a tag filter because a group carries no tags.
+func TestNextTagNarrowsHints(t *testing.T) {
+	h := newHarness(t, map[string]string{
+		"index.md":           projectIndex,
+		"phase-one/index.md": groupIndex(1, "Phase one"),
+		"phase-two/index.md": groupIndex(2, "Phase two"),
+
+		"phase-one/f-flag.md":  taskSpec{id: "f-flag", title: "Flagged work", status: "review", tags: []string{"flag"}, body: "## Context\n\nWaiting.\n"}.file(),
+		"phase-one/g-plain.md": taskSpec{id: "g-plain", title: "Plain work", status: "review", tags: []string{"other"}, body: "## Context\n\nWaiting.\n"}.file(),
+		"phase-two/d-done.md":  taskSpec{id: "d-done", title: "Closed work", status: "done", body: "## Context\n\nDone.\n"}.file(),
+	})
+	groupHint := "phase-two: no open tasks — run atm group review phase-two"
+	flagHint := "f-flag: in review — run atm show f-flag"
+	plainHint := "g-plain: in review — run atm show g-plain"
+
+	cases := []struct {
+		name string
+		args []string
+		want []string
+		not  []string
+	}{
+		{
+			name: "tag narrows the task hints only",
+			args: []string{"next", "--tag", "flag"},
+			want: []string{groupHint, flagHint},
+			not:  []string{plainHint},
+		},
+		{
+			name: "tag excludes a review task that does not carry it",
+			args: []string{"next", "--tag", "other"},
+			want: []string{groupHint, plainHint},
+			not:  []string{flagHint},
+		},
+		{
+			name: "no tag hints every review task",
+			args: []string{"next", "--group", "phase-one"},
+			want: []string{flagHint, plainHint},
+			not:  []string{groupHint},
+		},
+		{
+			name: "group and tag combine",
+			args: []string{"next", "--group", "phase-two", "--tag", "flag"},
+			not:  []string{flagHint, plainHint},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stdout, stderr, code := h.run(tc.args...)
+			if code != cli.ExitOK {
+				t.Fatalf("code = %d, stderr = %q", code, stderr)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(stdout, want) {
+					t.Errorf("%v does not print %q:\n%s", tc.args, want, stdout)
+				}
+			}
+			for _, not := range tc.not {
+				if strings.Contains(stdout, not) {
+					t.Errorf("%v prints %q, want it narrowed away:\n%s", tc.args, not, stdout)
+				}
+			}
+		})
+	}
+}
+
 // TestReviewStatus walks a task into review and out of `next`: the CLI parser, the store's
 // readiness rule and the filter all have to agree that a task waiting for a verdict is not work.
 func TestReviewStatus(t *testing.T) {

@@ -272,7 +272,9 @@ PATH`. With `update`, `--tags ""` clears every tag and `--body -` replaces the b
 
 `next` prints a hint after the ready tasks when a group has no open tasks and is not yet `done`,
 and when a task waits for a verdict: review tasks are open but not ready, so they are named, never
-listed as work.
+listed as work. The two filters narrow the hints the way they narrow the ready list: `--group`
+narrows both kinds and `--tag` narrows the task hints only, because a group is not a tag and its
+hint is about the group, not about a task in it. `--tag` and `--group` combine.
 
 ```console
 $ atm next

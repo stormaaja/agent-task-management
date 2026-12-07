@@ -240,7 +240,7 @@ func TestHints(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "verdict", "index.md"), checkGroupIndexWith("active", ""))
 	writeFile(t, filepath.Join(dir, "ready", "a.md"), queryTask("a", "done", 2, nil, nil))
 	writeFile(t, filepath.Join(dir, "open", "b.md"), queryTask("b", "todo", 2, nil, nil))
-	writeFile(t, filepath.Join(dir, "verdict", "v.md"), queryTask("v", "review", 2, nil, nil))
+	writeFile(t, filepath.Join(dir, "verdict", "v.md"), queryTask("v", "review", 2, []string{"verdict"}, nil))
 	s := mustLoad(t, dir)
 
 	describe := func(hints []Hint) []string {
@@ -263,5 +263,16 @@ func TestHints(t *testing.T) {
 	}
 	if got := s.Hints(Query{Group: "open", ByGroup: true}); len(got) != 0 {
 		t.Errorf("Hints(group open) = %v, want none: its only task is ready work", describe(got))
+	}
+
+	// A tag filter narrows the task hints the way it narrows the ready list, and leaves the
+	// group hints alone: a group is not a tag, and its hint is about the group.
+	want = []string{"group-review ready ", "task-review verdict v"}
+	if got := describe(s.Hints(Query{Tags: []string{"verdict"}})); !equalStrings(got, want) {
+		t.Errorf("Hints(tag verdict) = %v, want %v", got, want)
+	}
+	want = []string{"group-review ready "}
+	if got := describe(s.Hints(Query{Tags: []string{"other"}})); !equalStrings(got, want) {
+		t.Errorf("Hints(tag other) = %v, want %v: v does not carry it", got, want)
 	}
 }

@@ -61,6 +61,17 @@ func (q Query) Matches(t *Task) bool {
 	return true
 }
 
+// matchesTags reports whether t carries every tag: the tag half of Matches on its own, for the
+// hints, which have no status or priority to match.
+func matchesTags(t *Task, tags []string) bool {
+	for _, tag := range tags {
+		if !hasTag(t, tag) {
+			return false
+		}
+	}
+	return true
+}
+
 // Query returns the tasks that pass the filter, by group order then id: the order the list
 // command prints and the MCP tool returns.
 func (s *Store) Query(q Query) []*Task {
@@ -250,9 +261,10 @@ type Hint struct {
 	ID    string // task id; empty for HintGroupReview
 }
 
-// Hints returns what `next` cannot offer, narrowed by the query's group filter the way the ready
-// list is: first the groups ready for their exit review, then the tasks waiting for a verdict.
-// The order is the CLI's, which prints group hints first.
+// Hints returns what `next` cannot offer, narrowed the way the ready list is: --group to that
+// group, --tag to the tasks carrying it. A tag narrows only the task hints — a group carries no
+// tags, and its hint is about the group. First the groups ready for their exit review, then the
+// tasks waiting for a verdict. The order is the CLI's, which prints group hints first.
 func (s *Store) Hints(q Query) []Hint {
 	out := make([]Hint, 0)
 	for _, g := range s.GroupsReadyForReview() {
@@ -263,6 +275,9 @@ func (s *Store) Hints(q Query) []Hint {
 	}
 	for _, t := range s.TasksInReview() {
 		if q.ByGroup && t.Group != q.Group {
+			continue
+		}
+		if !matchesTags(t, q.Tags) {
 			continue
 		}
 		out = append(out, Hint{Kind: HintTaskReview, Group: t.Group, ID: t.ID})

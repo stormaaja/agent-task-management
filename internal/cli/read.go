@@ -212,15 +212,16 @@ func (c *command) next(args []string) error {
 	if c.global.json {
 		return nil
 	}
-	return c.printHints(s, groupDir, byGroup, len(ready) > 0)
+	return c.printHints(s, f.query(groupDir, byGroup), len(ready) > 0)
 }
 
 // printHints names what `next` cannot offer: the groups that have no open tasks but are not
 // closed yet, and the tasks waiting for a verdict. The store decides which; this only words
-// them for the CLI. A --group filter narrows the hints to that group.
-func (c *command) printHints(s *store.Store, groupDir string, byGroup, afterTasks bool) error {
+// them for the CLI. The query narrows them the way it narrows the ready list: --group to that
+// group, --tag to the tasks carrying it, which leaves the group hints alone.
+func (c *command) printHints(s *store.Store, q store.Query, afterTasks bool) error {
 	var hints []string
-	for _, h := range s.Hints(store.Query{Group: groupDir, ByGroup: byGroup}) {
+	for _, h := range s.Hints(q) {
 		switch h.Kind {
 		case store.HintGroupReview:
 			hints = append(hints, fmt.Sprintf("%s: no open tasks — run atm group review %s", h.Group, h.Group))

@@ -56,7 +56,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | cli-reads | CLI reads — show, list, search, next | done |
 | cli-writes | CLI writes — new, update, move, rm | done |
 | dogfood | Dogfood — run the phase with atm | done |
-| exit-criteria-lose-their-wrapped-lines | Exit criteria lose their wrapped lines | doing |
+| exit-criteria-lose-their-wrapped-lines | Exit criteria lose their wrapped lines | done |
 | group-commands | Group commands — new, list, show | done |
 | group-exit | Group exit review and close | done |
 | index-refresh | Managed block rendering and refresh | done |

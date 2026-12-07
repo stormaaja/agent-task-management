@@ -1,12 +1,12 @@
 ---
 id: give-tasks-next-a-hints-channel
 title: Give tasks_next a hints channel
-status: doing
+status: done
 priority: 2
 tags: [cli, design, mcp]
 deps: []
 created: 2026-12-07T13:17:42Z
-updated: 2026-12-07T16:13:36Z
+updated: 2026-12-07T16:14:05Z
 ---
 
 ## Context
@@ -54,3 +54,7 @@ reading `tasks_next` alone can tell…". The settled shape is a second read tool
 holds only through `tasks_next`'s description pointing at `tasks_hints`; the exit review should
 state that, or reword the criterion to "an agent that calls `tasks_next` is sent to
 `tasks_hints` and learns both", rather than tick a criterion it cannot verify literally.
+
+**Done.** Reviewer sub-agent: `VERDICT: GREEN` (its three non-blocking findings were taken: the
+unwordable-kind error, the `tasks_next` assertion moved into the review window, and the §8
+wording now names `dropped`). `make check` green. Commit `17e5140`.

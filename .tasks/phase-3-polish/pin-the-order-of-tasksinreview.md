@@ -6,7 +6,7 @@ priority: 3
 tags: [store, test]
 deps: []
 created: 2026-12-07T13:17:53Z
-updated: 2026-12-07T18:25:59Z
+updated: 2026-12-07T18:26:11Z
 ---
 
 ## Context
@@ -46,4 +46,4 @@ name-derived fallback `checkGroupIndex` would hit with no `order` at all.
 
 **Done.** Reviewer sub-agent: `VERDICT: GREEN`, four non-blocking findings; two (the mutation
 explanations) were fixed in the test comment, the trail one is this note, and the helper one is
-argued above. `make check` green.
+argued above. `make check` green. Commit `dab63b6`.

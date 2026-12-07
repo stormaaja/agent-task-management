@@ -1,9 +1,9 @@
 ---
 kind: phase
-status: planned
+status: done
 order: 2
 created: 2026-12-07T08:10:17Z
-updated: 2026-12-07T08:10:24Z
+updated: 2026-12-07T09:35:08Z
 ---
 
 # Phase 2 — the open questions
@@ -27,19 +27,20 @@ exists with tests and the docs describe it.
 
 ## Exit criteria
 
-- [ ] each deferred question is decided in `docs/design.md` §12 with the reason recorded
-- [ ] anything answered "yes" exists in the store, the CLI and the MCP tools, or is captured as
+- [x] each deferred question is decided in `docs/design.md` §12 with the reason recorded
+- [x] anything answered "yes" exists in the store, the CLI and the MCP tools, or is captured as
       a task rather than half-built
-- [ ] `make check` is green and `atm check` reports no findings on this repository
+- [x] `make check` is green and `atm check` reports no findings on this repository
 
 ## Tasks
 
 <!-- atm:tasks -->
 | id | title | status |
 | --- | --- | --- |
-| group-owner-dates | Decide group owner and dates | todo |
-| json-export | Decide the tasks.json export | todo |
-| review-status | Decide whether review is a sixth status | todo |
+| group-owner-dates | Decide group owner and dates | done |
+| json-export | Decide the tasks.json export | done |
+| phase-2-next-exit-review | Exit review — phase-2-next | done |
+| review-status | Decide whether review is a sixth status | done |
 <!-- /atm:tasks -->
 
 ## Groups

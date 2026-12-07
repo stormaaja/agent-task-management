@@ -21,5 +21,5 @@ binary (`atm`) and an MCP server are the only tooling.
 | group | kind | status | tasks | done |
 | --- | --- | --- | --- | --- |
 | phase-1-mvp | phase | done | 31 | 31 |
-| phase-2-next | phase | planned | 3 | 0 |
+| phase-2-next | phase | done | 4 | 4 |
 <!-- /atm:groups -->

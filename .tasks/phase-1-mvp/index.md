@@ -70,12 +70,14 @@ After this phase, the remaining phases are created and tracked with the tool its
 | mcp-rm | MCP rm — delete a task | done |
 | mcp-server | MCP server over the store | done |
 | one-rule-for-tags | One rule for tags | done |
-| phase-1-exit-review | Exit review — phase 1 against its spec | todo |
+| phase-1-exit-review | Exit review — phase 1 against its spec | done |
+| phase-1-mvp-exit-review | Exit review — phase-1-mvp | todo |
 | readme | README front page | done |
 | refusal-wording-names-a-flag-the-tools-do-not-have | Refusal wording names a flag the tools do not have | done |
 | repo-bootstrap | Docs routing and Go skeleton | done |
 | stale-status-lines-in-usage-and-the-project-index | Stale status lines in usage and the project index | done |
 | store-layout | Store resolution, group indexes and loading | done |
 | task-format | Task model, frontmatter and slugs | done |
+| test-the-atm-mcp-command-through-cli-run | Test the atm mcp command through cli.Run | doing |
 | title-quoting | Scalars keep their bare form | done |
 <!-- /atm:tasks -->

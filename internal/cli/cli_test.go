@@ -203,6 +203,7 @@ func TestRunUsageErrors(t *testing.T) {
 		"search priority":  {"search", "store", "--priority", "1"},
 		"next priority":    {"next", "--priority", "1"},
 		"version argument": {"version", "extra"},
+		"mcp argument":     {"mcp", "extra"},
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -20,6 +20,6 @@ binary (`atm`) and an MCP server are the only tooling.
 <!-- atm:groups -->
 | group | kind | status | tasks | done |
 | --- | --- | --- | --- | --- |
-| phase-1-mvp | phase | active | 28 | 27 |
+| phase-1-mvp | phase | active | 30 | 28 |
 | phase-2-next | phase | planned | 3 | 0 |
 <!-- /atm:groups -->

@@ -2,7 +2,7 @@
 kind: project
 status: active
 created: 2026-12-04T11:50:01Z
-updated: 2026-12-07T11:44:59Z
+updated: 2026-12-07T13:18:06Z
 ---
 
 # agent-task-management
@@ -13,8 +13,9 @@ binary (`atm`) and an MCP server are the only tooling.
 
 - Design: [../docs/design.md](../docs/design.md)
 - Status: phases 1 (MVP) and 2 are done — the store, CLI and MCP server work and are tested
-  with the tool itself, and `review` is a task status. New work starts as a new group. See
-  [phase-1-mvp](phase-1-mvp/index.md) and [phase-2-next](phase-2-next/index.md).
+  with the tool itself, and `review` is a task status. Phase 3 collects the polish the phase-2
+  audit left. See [phase-1-mvp](phase-1-mvp/index.md), [phase-2-next](phase-2-next/index.md) and
+  [phase-3-polish](phase-3-polish/index.md).
 
 ## Groups
 
@@ -23,4 +24,5 @@ binary (`atm`) and an MCP server are the only tooling.
 | --- | --- | --- | --- | --- |
 | phase-1-mvp | phase | done | 31 | 31 |
 | phase-2-next | phase | done | 4 | 4 |
+| phase-3-polish | phase | planned | 3 | 0 |
 <!-- /atm:groups -->

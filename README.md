@@ -31,8 +31,8 @@ Agents read and write the same backlog through the MCP server, `atm mcp` on stdi
 
 ## Status
 
-Phase 1 (MVP) is implemented and being closed: the store, the CLI (`init`, `new`, `show`,
-`list`, `search`, `update`, `move`, `rm`, `next`, `group`, `index`, `check`), the MCP server and
-the phase 1 backlog under [`.tasks/`](.tasks/index.md) all work today. No release yet — no tags,
-no packages, no CI; clone and `make install`. The gate is local: `make check` plus a reviewer
-reading the diff.
+Phases 1 (MVP) and 2 are done: the store, the CLI (`init`, `new`, `show`, `list`, `search`,
+`update`, `move`, `rm`, `next`, `group`, `index`, `check`), the MCP server and both backlogs under
+[`.tasks/`](.tasks/index.md) work today, and `review` is a task status of its own. No release yet
+— no tags, no packages, no CI; clone and `make install`. The gate is local: `make check` plus a
+reviewer reading the diff.

@@ -1,12 +1,12 @@
 ---
 id: give-tasks-hints-a-tags-filter
 title: Give tasks_hints a tags filter
-status: todo
+status: done
 priority: 3
 tags: [bug, mcp]
 deps: []
 created: 2026-12-07T16:54:13Z
-updated: 2026-12-07T16:54:13Z
+updated: 2026-12-07T18:55:27Z
 ---
 
 ## Context
@@ -19,7 +19,14 @@ narrower than its CLI twin, which is the asymmetry this phase set out to remove.
 
 ## Acceptance
 
-- [ ] `tasks_hints` takes `tags?`, lowercased and trimmed like every other tag argument, and
+- [x] `tasks_hints` takes `tags?`, lowercased and trimmed like every other tag argument, and
       narrows the task hints the way `--tag` does; the group hints stay unfiltered by tags.
-- [ ] A test covers `tasks_hints` with `tags`, and the reference's `tasks_hints` row and paragraph
+- [x] A test covers `tasks_hints` with `tags`, and the reference's `tasks_hints` row and paragraph
       name the argument.
+
+## Findings
+
+`nextHints` now decodes `tags` and hands `store.FilterTags`'s result to `Query.Tags`, the same
+path `nextTasks` takes, so the normalisation cannot drift between the two tools.
+`TestTasksHintsTags` covers an uppercased tag matching, a tag the task does not carry returning
+nothing, the group hint surviving a tag filter, and an empty tag being refused.

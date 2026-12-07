@@ -461,7 +461,7 @@ repository or pass `--dir`. Logs go to stderr.
 | `tasks_move` | `id`, `group` |
 | `tasks_rm` | `id`, `force?` |
 | `tasks_next` | `group?`, `tags?`, `limit?`, `full?` |
-| `tasks_hints` | `group?` |
+| `tasks_hints` | `group?`, `tags?` |
 | `tasks_groups` | `parent?` |
 | `tasks_group_add` | `name`, `kind`, `title?`, `parent?`, `order?` |
 | `tasks_group_get` | `group` |
@@ -483,8 +483,10 @@ ignored rather than refused, as for every other tool.
 
 `tasks_hints` is the MCP side of the lines `atm next` prints: a group that has no open task and
 is neither `done` nor `dropped`, and a task waiting for a verdict. They are not in `tasks_next`
-because neither is ready work. The tool takes `group?`, which narrows the hints the way it
-narrows the ready list, and returns one object per hint, groups first:
+because neither is ready work. The tool takes `group?` and `tags?`, which narrow the hints the way
+they narrow the ready list: `group` to that group, `tags` to the tasks carrying them, which leaves
+the group hints alone because a group carries no tags. It returns one object per hint, groups
+first:
 
 ```json
 [

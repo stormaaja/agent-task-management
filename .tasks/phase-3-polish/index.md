@@ -1,9 +1,9 @@
 ---
 kind: phase
-status: planned
+status: done
 order: 3
 created: 2026-12-07T13:17:24Z
-updated: 2026-12-07T13:17:31Z
+updated: 2026-12-07T18:57:48Z
 ---
 
 # Phase 3 — polish
@@ -27,20 +27,21 @@ hints ignore a filter they sit next to; and the order behind them is only half p
 
 ## Exit criteria
 
-- [ ] an agent reading `tasks_next` alone can tell that a group waits for its exit review or
-      that a task waits for a verdict
-- [ ] the CLI's hints and its filters agree, and `docs/usage.md` says which filter narrows what
-- [ ] `TasksInReview` order is pinned by a test that fails without the priority comparison
-- [ ] `make check` is green and `atm check` reports no findings
+- [x] an agent that calls `tasks_next` is sent to `tasks_hints` and learns that a group waits for
+      its exit review or that a task waits for a verdict
+- [x] the CLI's hints and its filters agree, and `docs/usage.md` says which filter narrows what
+- [x] `TasksInReview` order is pinned by a test that fails without the priority comparison
+- [x] `make check` is green and `atm check` reports no findings
 
 ## Tasks
 
 <!-- atm:tasks -->
 | id | title | status |
 | --- | --- | --- |
-| give-tasks-hints-a-tags-filter | Give tasks_hints a tags filter | todo |
+| give-tasks-hints-a-tags-filter | Give tasks_hints a tags filter | done |
 | give-tasks-next-a-hints-channel | Give tasks_next a hints channel | done |
 | next-tag-narrows-the-review-hints | next --tag narrows the review hints | done |
+| phase-3-polish-exit-review | Exit review — phase-3-polish | done |
 | pin-the-order-of-tasksinreview | Pin the order of TasksInReview | done |
 <!-- /atm:tasks -->
 

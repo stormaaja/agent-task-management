@@ -1445,6 +1445,14 @@ func TestTasksNextFilters(t *testing.T) {
 	}
 }
 
+// hint is one tasks_hints object as the tests read it.
+type hint struct {
+	Kind    string `json:"kind"`
+	Group   string `json:"group"`
+	ID      string `json:"id"`
+	Message string `json:"message"`
+}
+
 // TestTasksHints keeps both things `tasks_next` cannot say in view: a group whose next step is
 // its exit review, and a task waiting for a verdict. Hints are advisory, so the ready list stays
 // the only work.
@@ -1452,12 +1460,6 @@ func TestTasksHints(t *testing.T) {
 	dir := fixtureStore(t)
 	c := newClient(t, dir)
 
-	type hint struct {
-		Kind    string `json:"kind"`
-		Group   string `json:"group"`
-		ID      string `json:"id"`
-		Message string `json:"message"`
-	}
 	var hints []hint
 
 	c.toolJSON("tasks_hints", map[string]any{}, &hints)
@@ -1497,5 +1499,36 @@ func TestTasksHints(t *testing.T) {
 	}
 	if msg := c.toolFails("tasks_hints", map[string]any{"group": "nope"}); !strings.Contains(msg, `no group "nope"`) {
 		t.Errorf("unknown group error = %q", msg)
+	}
+}
+
+// TestTasksHintsTags keeps the tag filter on the task hints alone: a group carries no tags, so
+// narrowing by tag leaves the group hint in place.
+func TestTasksHintsTags(t *testing.T) {
+	c := newClient(t, fixtureStore(t))
+
+	var hints []hint
+	var task store.TaskJSON
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "status": "review"}, &task)
+
+	c.toolJSON("tasks_hints", map[string]any{"tags": []string{"CLI"}}, &hints)
+	if len(hints) != 1 || hints[0].Kind != store.HintTaskReview || hints[0].ID != "b-todo" {
+		t.Errorf("tasks_hints(tags cli) = %+v, want the b-todo hint", hints)
+	}
+
+	c.toolJSON("tasks_hints", map[string]any{"tags": []string{"store"}}, &hints)
+	if len(hints) != 0 {
+		t.Errorf("tasks_hints(tags store) = %+v, want none: b-todo does not carry it", hints)
+	}
+
+	// A group hint is about the group, so a tag cannot narrow it away.
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "status": "done"}, &task)
+	c.toolJSON("tasks_hints", map[string]any{"tags": []string{"store"}}, &hints)
+	if len(hints) != 1 || hints[0].Kind != store.HintGroupReview {
+		t.Errorf("tasks_hints(tags store) = %+v, want the group hint", hints)
+	}
+
+	if msg := c.toolFails("tasks_hints", map[string]any{"tags": []string{" "}}); !strings.Contains(msg, "empty tag") {
+		t.Errorf("error = %q, want it to refuse an empty tag", msg)
 	}
 }

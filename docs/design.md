@@ -220,7 +220,7 @@ that array. A hint is not a task: a group waiting for its exit review has no tas
 a task waiting for a verdict is precisely not ready work. Wrapping the array in an object would
 break the contract, adding a field to a task would put a lie in the data, and a `_meta` entry is
 the protocol's channel for data the client ignores, so the model would still learn nothing.
-`tasks_hints` is therefore a second read beside `tasks_next`, narrow by `group`, and the
+`tasks_hints` is therefore a second read beside `tasks_next`, narrow by `group` and `tags`, and the
 `tasks_next` description points at it. The two read the same store method the CLI hints read, so
 the surfaces can differ only in wording — the CLI names `atm group review`, the tool names
 `tasks_group_review` — and never in which hints exist or in what order.

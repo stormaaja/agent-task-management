@@ -157,8 +157,11 @@ var toolSpecs = []toolSpec{
 	{
 		name:        "tasks_hints",
 		description: "What tasks_next cannot offer: a group whose next step is its exit review, and a task waiting for a verdict. Advisory, never ready work.",
-		schema:      object(map[string]any{"group": str("Only hints for this group (directory or name)")}),
-		run:         nextHints,
+		schema: object(map[string]any{
+			"group": str("Only hints for this group (directory or name)"),
+			"tags":  list("Only task hints carrying every one of these tags"),
+		}),
+		run: nextHints,
 	},
 	{
 		name:        "tasks_groups",
@@ -588,9 +591,13 @@ type hintJSON struct {
 // nextHints returns what tasks_next cannot offer: a group whose next step is its exit review,
 // and a task waiting for a verdict. It is a separate tool because tasks_next's result is an
 // array of tasks that an existing client already parses, and a hint is not a task.
+//
+// The arguments narrow the way `next`'s do: group to that group, tags to the tasks carrying
+// them, which leaves the group hints alone because a group carries no tags.
 func nextHints(s *Server, raw json.RawMessage) (any, error) {
 	var a struct {
-		Group *string `json:"group"`
+		Group *string  `json:"group"`
+		Tags  []string `json:"tags"`
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return nil, err
@@ -603,6 +610,11 @@ func nextHints(s *Server, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	tags, err := store.FilterTags(a.Tags)
+	if err != nil {
+		return nil, err
+	}
+	q.Tags = tags
 	hints := st.Hints(q)
 	out := make([]hintJSON, len(hints))
 	for i, h := range hints {

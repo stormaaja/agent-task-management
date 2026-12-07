@@ -408,6 +408,20 @@ func TestTasksUpdate(t *testing.T) {
 		t.Errorf("body = %v", task.Body)
 	}
 
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "status": "review"}, &task)
+	if task.Status != "review" {
+		t.Errorf("status = %q, want review", task.Status)
+	}
+	var next []store.TaskJSON
+	c.toolJSON("tasks_next", map[string]any{}, &next)
+	if len(next) != 0 {
+		t.Errorf("tasks_next = %+v, want none: the task waits for a verdict", next)
+	}
+	c.toolJSON("tasks_list", map[string]any{"status": "review"}, &next)
+	if len(next) != 1 || next[0].ID != "b-todo" {
+		t.Errorf("tasks_list status review = %+v, want b-todo", next)
+	}
+
 	for name, args := range map[string]map[string]any{
 		"nothing to change": {"id": "b-todo"},
 		"bad status":        {"id": "b-todo", "status": "nope"},
@@ -811,11 +825,11 @@ func TestTasksGroupReview(t *testing.T) {
 	var task store.TaskJSON
 	c.toolJSON("tasks_group_review", map[string]any{"group": "phase-one"}, &task)
 	if task.ID != "phase-one-exit-review" || task.Group != "phase-one" ||
-		task.Status != "todo" || task.Priority != 1 || task.Path == "" {
+		task.Status != "review" || task.Priority != 1 || task.Path == "" {
 		t.Errorf("review = %+v", task)
 	}
-	if len(task.Tags) != 1 || task.Tags[0] != "review" {
-		t.Errorf("tags = %v, want [review]", task.Tags)
+	if len(task.Tags) != 0 {
+		t.Errorf("tags = %v, want none: the status says review", task.Tags)
 	}
 	if len(task.Deps) != 1 || task.Deps[0] != "a-task" {
 		t.Errorf("deps = %v, want [a-task]", task.Deps)

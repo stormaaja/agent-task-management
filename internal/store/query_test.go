@@ -161,6 +161,28 @@ func TestNextSkipsADependencyThatIsNotDone(t *testing.T) {
 	}
 }
 
+func TestReviewIsNotReady(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".tasks")
+	writeFile(t, filepath.Join(dir, "index.md"), checkProjectIndex)
+	writeFile(t, filepath.Join(dir, "g", "index.md"), checkGroupIndex)
+	writeFile(t, filepath.Join(dir, "g", "verdict.md"), queryTask("verdict", "review", 1, nil, nil))
+	writeFile(t, filepath.Join(dir, "g", "after.md"), queryTask("after", "todo", 2, nil, []string{"verdict"}))
+	s := mustLoad(t, dir)
+
+	if s.Ready(s.Task("verdict")) {
+		t.Error("Ready(verdict) = true: a task waiting for a verdict is not ready work")
+	}
+	if got := s.Next(Query{}, 0); len(got) != 0 {
+		t.Errorf("Next() = %v, want none: the only todo depends on a review", ids(got))
+	}
+	if got, want := ids(s.Query(Query{Statuses: []Status{StatusReview}})), []string{"verdict"}; !equalStrings(got, want) {
+		t.Errorf("Query(status review) = %v, want %v", got, want)
+	}
+	if got, want := ids(s.TasksInReview()), []string{"verdict"}; !equalStrings(got, want) {
+		t.Errorf("TasksInReview() = %v, want %v", got, want)
+	}
+}
+
 // TestTagRules keeps the filter rule and the write rule in view together: a filter refuses an
 // empty tag because it would match nothing, a write drops one because there it means the field
 // was left blank. The difference is deliberate, so it is stated twice.
@@ -190,9 +212,11 @@ func TestGroupsReadyForReview(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "open", "index.md"), checkGroupIndexWith("active", ""))
 	writeFile(t, filepath.Join(dir, "empty", "index.md"), checkGroupIndexWith("active", ""))
 	writeFile(t, filepath.Join(dir, "closed", "index.md"), checkGroupIndexWith("done", ""))
+	writeFile(t, filepath.Join(dir, "verdict", "index.md"), checkGroupIndexWith("active", ""))
 	writeFile(t, filepath.Join(dir, "ready", "a.md"), queryTask("a", "done", 2, nil, nil))
 	writeFile(t, filepath.Join(dir, "open", "b.md"), queryTask("b", "doing", 2, nil, nil))
 	writeFile(t, filepath.Join(dir, "closed", "c.md"), queryTask("c", "done", 2, nil, nil))
+	writeFile(t, filepath.Join(dir, "verdict", "v.md"), queryTask("v", "review", 2, nil, nil))
 	s := mustLoad(t, dir)
 
 	var got []string
@@ -201,6 +225,6 @@ func TestGroupsReadyForReview(t *testing.T) {
 	}
 	sort.Strings(got)
 	if want := []string{"ready"}; !equalStrings(got, want) {
-		t.Errorf("GroupsReadyForReview() = %v, want %v", got, want)
+		t.Errorf("GroupsReadyForReview() = %v, want %v: a task in review is still open", got, want)
 	}
 }

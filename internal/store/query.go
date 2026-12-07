@@ -192,6 +192,29 @@ func (s *Store) Next(q Query, limit int) []*Task {
 	return out
 }
 
+// TasksInReview returns the tasks waiting for a verdict, by priority, then group order, then id.
+// They are open but not ready, so `next` names them in a hint instead of offering them as work.
+func (s *Store) TasksInReview() []*Task {
+	ranks := s.groupRanks()
+	out := make([]*Task, 0)
+	for _, t := range s.Tasks {
+		if t.Status == StatusReview {
+			out = append(out, t)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Priority != b.Priority {
+			return a.Priority < b.Priority
+		}
+		if ri, rj := rankIn(ranks, a), rankIn(ranks, b); ri != rj {
+			return ri < rj
+		}
+		return a.ID < b.ID
+	})
+	return out
+}
+
 // GroupsReadyForReview returns the groups that have tasks, no open task, and are neither done
 // nor dropped: the ones whose next step is an exit review. The check rules and the `next` hints
 // both read it, so the two cannot disagree.

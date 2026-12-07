@@ -200,12 +200,15 @@ Work the same way the repository does:
 1. Read the group index first with tasks_group_get — the spec, the exit criteria and the task
    table are there, and the tasks are work items under it.
 2. Claim one task by setting it to doing with tasks_update before you start, never two at once.
+   A finished task that waits for a verdict is set to review: tasks_next does not offer it, so
+   find those with tasks_list and a status filter.
 3. Read a task's body before changing it; append what you learned under its "## Notes" heading
    with tasks_update and keep the body's structure.
 4. Mark a task done only when its acceptance criteria are met.
 5. Run tasks_check after a batch of structural changes (new tasks, moves, status edits): it
-   reports duplicate ids, unknown statuses, missing dependencies, cycles, stale index tables and
-   group states that contradict their tasks. A group is closed through the exit review, not by
+   reports duplicate ids, unknown statuses, missing dependencies, cycles, stale index tables,
+   done tasks with unchecked acceptance boxes and group states that contradict their tasks. A
+   group is closed through the exit review, not by
    flipping its status: open one with tasks_group_review once every task is closed, then close the
    group with tasks_group_close, which refuses and names what is left.
 6. Do not edit inside the generated <!-- atm:... --> tables; tasks_index regenerates them.`

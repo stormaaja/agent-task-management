@@ -215,8 +215,9 @@ func (c *command) next(args []string) error {
 	return c.printHints(s, groupDir, byGroup, len(ready) > 0)
 }
 
-// printHints names the groups that have no open tasks but are not closed yet, so that the next
-// step (a exit review) is not forgotten. A --group filter narrows the hints to that group.
+// printHints names what `next` cannot offer: the groups that have no open tasks but are not
+// closed yet, and the tasks waiting for a verdict. A --group filter narrows the hints to that
+// group.
 func (c *command) printHints(s *store.Store, groupDir string, byGroup, afterTasks bool) error {
 	var hints []string
 	for _, g := range s.GroupsReadyForReview() {
@@ -224,6 +225,12 @@ func (c *command) printHints(s *store.Store, groupDir string, byGroup, afterTask
 			continue
 		}
 		hints = append(hints, fmt.Sprintf("%s: no open tasks — run atm group review %s", g.Dir, g.Dir))
+	}
+	for _, t := range s.TasksInReview() {
+		if byGroup && t.Group != groupDir {
+			continue
+		}
+		hints = append(hints, fmt.Sprintf("%s: in review — run atm show %s", t.ID, t.ID))
 	}
 	if len(hints) == 0 {
 		return nil

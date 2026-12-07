@@ -730,6 +730,22 @@ updated: 2026-12-04T13:05:00Z
 	}
 }
 
+func TestReviewStatusIsKnown(t *testing.T) {
+	// review is the state between a finished task and a verdict; it joins the set without
+	// changing which transitions are enforced (none are).
+	if !StatusReview.Valid() {
+		t.Fatal("StatusReview.Valid() = false")
+	}
+	for _, s := range []Status{StatusTodo, StatusDoing, StatusBlocked, StatusDone, StatusDropped} {
+		if !s.Valid() {
+			t.Errorf("%q.Valid() = false", s)
+		}
+	}
+	if Status("reviewing").Valid() {
+		t.Error(`Status("reviewing").Valid() = true`)
+	}
+}
+
 func TestSlug(t *testing.T) {
 	tests := []struct {
 		in   string

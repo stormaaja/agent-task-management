@@ -99,16 +99,16 @@ Findings, decisions, blockers. Append here instead of creating another task.
 | ----- | ------- |
 | `id` | the file name without `.md`; never changes, even when the title does |
 | `title` | one line, plain text; task bodies do not repeat it as an H1 |
-| `status` | `todo`, `doing`, `blocked`, `done` or `dropped` |
+| `status` | `todo`, `doing`, `review`, `blocked`, `done` or `dropped` |
 | `priority` | `1` high, `2` normal (default), `3` low |
 | `tags` | lowercase, trimmed, deduplicated, sorted |
 | `deps` | task ids that must be `done` before this task is ready |
 | `created`, `updated` | RFC 3339 UTC; `updated` changes on every write |
 
 The group is derived from the path and never stored. Unknown frontmatter keys are preserved
-when the tool rewrites the file. The body is free Markdown; `## Context`, `## Acceptance` and
-`## Notes` are conventions, not requirements. A body written by the tool starts after one blank
-line and ends with a newline.
+when the tool rewrites the file. The body is free Markdown; `## Context` and `## Notes` are
+conventions, not requirements, while `## Acceptance` is read for a `done` task (§4.3). A body
+written by the tool starts after one blank line and ends with a newline.
 
 Frontmatter is a deliberately small YAML subset: `key: value` scalars, inline `[a, b]` lists and
 `- item` block lists, with single or double quotes. No nesting and no multiline scalars. An
@@ -170,15 +170,24 @@ any other unknown key and preserved verbatim, but nothing reads it: it does not 
 table, the JSON shape, a filter or an MCP tool. Write it by hand when a team wants it; treat it
 as a comment on the index, not a field of the format.
 
-`## Exit criteria` is the one heading with a meaning: `group close` requires the section to hold
+`## Exit criteria` on a group and `## Acceptance` on a task are the two headings with a meaning.
+`group close` requires the section to hold
 at least one checkbox and every checkbox below it to be checked. The heading is matched
 case-insensitively; prose at the margin is ignored. An indented line under a box continues it,
 the way Markdown wraps a long item, and `group review` copies the criterion as one line.
 
 ### 4.3 Statuses
 
-Tasks: `todo` → `doing` → `done`. `blocked` and `dropped` are reachable from any state.
-Transitions are not enforced; `atm check` only validates that the value is known.
+Tasks: `todo` → `doing` → `done`, with `review` between `doing` and `done` when the work is
+finished and a verdict is what is missing. `blocked` and `dropped` are reachable from any state.
+Transitions are not enforced: any status may follow any other. `check` validates that the value
+is known and reports a `done` task whose `## Acceptance` boxes are still unchecked.
+
+A task in `review` is open, not ready: `next` never offers it, a dependency on it is unmet, its
+group is not ready for its exit review, and `check` reports a `done` task whose `## Acceptance`
+boxes are still unchecked, so a verdict cannot be recorded before the evidence is. `next` names
+such a task in a hint instead, and `list --status review` finds them all. Exit reviews are created
+in `review`; closing one is `update ID --status done`, which `group close` then requires.
 
 Groups: `tasks_group_status` (and the store rule behind it) sets `planned`, `active` or
 `dropped`, and reopens a `done` group as `active` when scope comes back. `done` is not settable
@@ -209,14 +218,14 @@ atm [--dir PATH] [--json] <command> [flags] [args]
 | `update ID [--title T] [--status S] [--priority N] [--tags a,b] [--add-tag t]... [--remove-tag t]... [--add-dep ID]... [--remove-dep ID]... [--body -|--body-file PATH]` | Change only the given fields |
 | `move ID --group G` | Move a task to another group; `--group ""` moves it to the project root |
 | `rm ID [--force]` | Delete a task; refuses while another task depends on it |
-| `next [--group G] [--tag t]... [--limit N] [--full]` | Ready tasks: `todo`, all deps `done`; priority, then group order, then id |
+| `next [--group G] [--tag t]... [--limit N] [--full]` | Ready tasks: `todo`, all deps `done`; priority, then group order, then id. A task in `review` is not ready |
 | `group new NAME --kind K [--title T] [--parent G] [--order N]` | Create a group and its index |
 | `group list` | List groups with task counts |
 | `group show NAME` | Print a group's index |
 | `group review NAME` | Create the next exit-review task for `NAME`, depending on every other task in the group |
 | `group close NAME` | Mark `NAME` done, if its tasks are closed, its newest exit review is done and its exit criteria are checked |
 | `index [GROUP]` | Refresh the managed blocks of `GROUP` and of every index above it, or of every index; reports each path and whether it was written |
-| `check` | Validate the store, including group status against tasks, review and exit criteria |
+| `check` | Validate the store: layout, ids, dependencies, cycles, managed blocks, `done` tasks with unchecked acceptance boxes, and group status against tasks, review and exit criteria |
 | `mcp` | Serve MCP on stdin/stdout (section 8) |
 | `version` | Print the version |
 | `help [COMMAND]` | Print usage |
@@ -260,11 +269,19 @@ error: cli-init is a dependency of mcp-server; use force to remove it anyway
 Body input on `new` and `update`: `--body TEXT`, `--body -` to read stdin, or `--body-file
 PATH`. With `update`, `--tags ""` clears every tag and `--body -` replaces the body.
 
-`next` prints a hint after the ready tasks when a group has no open tasks and is not yet `done`:
+`next` prints a hint after the ready tasks when a group has no open tasks and is not yet `done`,
+and when a task waits for a verdict: review tasks are open but not ready, so they are named, never
+listed as work.
 
 ```console
 $ atm next
 phase-1-mvp: no open tasks — run atm group review phase-1-mvp
+
+$ atm group review phase-1-mvp
+created phase-1-mvp-exit-review (.tasks/phase-1-mvp/phase-1-mvp-exit-review.md)
+
+$ atm next
+phase-1-mvp-exit-review: in review — run atm show phase-1-mvp-exit-review
 ```
 
 `group new` writes the index skeleton — frontmatter, an H1 from `--title` or the name, and empty
@@ -299,8 +316,9 @@ $ atm group close phase-1-mvp
 closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 ```
 
-- `group review` creates `NAME-exit-review` with `deps` on every other task in the group; the
-  next one is `NAME-exit-review-2`, and so on. It refuses while an exit-review task is open. The
+- `group review` creates `NAME-exit-review` with `status: review` and `deps` on every other task
+  in the group; the next one is `NAME-exit-review-2`, and so on. It refuses while an exit-review
+  task is open. The
   task's body carries the criteria as copied when it was created (the index stays authoritative),
   a findings table and the verdict rule. A wrapped criterion is copied as one line. A task counts
   as an exit review only when its id matches that prefix: a hand-written task that merely reads

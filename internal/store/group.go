@@ -158,7 +158,7 @@ func (s *Store) ReviewGroup(name string, now time.Time) (*Task, error) {
 			next = n + 1
 		}
 		switch t.Status {
-		case StatusTodo, StatusDoing, StatusBlocked:
+		case StatusTodo, StatusDoing, StatusReview, StatusBlocked:
 			return nil, conflictf("%s is open; finish it before the next review", t.ID)
 		}
 	}
@@ -179,9 +179,8 @@ func (s *Store) ReviewGroup(name string, now time.Time) (*Task, error) {
 	task := &Task{
 		ID:       id,
 		Title:    "Exit review — " + g.Dir,
-		Status:   StatusTodo,
+		Status:   StatusReview,
 		Priority: PriorityHigh,
-		Tags:     []string{"review"},
 		Deps:     deps,
 		Created:  now,
 		Updated:  now,

@@ -105,11 +105,12 @@ A group ends twice, and the two moments are different:
 The spec lives in the index: a hand-written `## Exit criteria` checklist. That is the contract a
 review is judged against, and nobody can quietly widen it after the fact.
 
-The review is a task, not prose. `group review` creates `<group>-exit-review[-n]` with `deps` on
-every other task in the group, so `next` offers it last and no agent has to remember it. The
-review task does not fix anything: it checks each criterion against the implementation, records
-the evidence and the verdict, and, when something fails, creates the fix tasks and queues the
-next review. A follow-up review depends on the fix tasks, so it runs after them.
+The review is a task, not prose. `group review` creates `<group>-exit-review[-n]` in `review`
+with `deps` on every other task in the group, so it waits for them and `next` names it in a hint
+rather than offering it as ready work. The review task does not fix anything: it checks each
+criterion against the implementation, records the evidence and the verdict, and, when something
+fails, creates the fix tasks and queues the next review. A follow-up review depends on the fix
+tasks, so it runs after them.
 
 `group close` is the mechanical half. It refuses unless every task in the group is `done` or
 `dropped`, the newest exit-review task is `done`, and every exit-criteria checkbox is checked.
@@ -130,17 +131,20 @@ newest review stays the gate until it records a green verdict.
 3. Every `*.md` file other than `index.md` parses as a task; its `id` equals its file name.
 4. Ids are unique across the project.
 5. `status` and `priority` are in the allowed sets.
-6. `deps` reference existing tasks, no self-dependency, no cycles.
-7. Managed blocks exist and match the store.
-8. Group directory names are slugs.
+6. A `done` task with an unchecked box under `## Acceptance` is a finding: a verdict cannot be
+   recorded before the evidence is there, the same rule a closed group applies to its exit
+   criteria.
+7. `deps` reference existing tasks, no self-dependency, no cycles.
+8. Managed blocks exist and match the store.
+9. Group directory names are slugs.
 
-9. A group with `status: done` must have every task `done` or `dropped`, a `done` exit-review
-   task, an `## Exit criteria` section with at least one box and no unchecked box. Each violated
-   condition is its own finding.
-10. A group that is not `done` and has at least one task but none `todo`, `doing` or `blocked` is
-    reported as ready for review or close.
+10. A group with `status: done` must have every task `done` or `dropped`, a `done` exit-review
+    task, an `## Exit criteria` section with at least one box and no unchecked box. Each violated
+    condition is its own finding.
+11. A group that is not `done` and has at least one task but none `todo`, `doing`, `review` or
+    `blocked` is reported as ready for review or close.
 
-Rules 9 and 10 are the same predicate that `group close` uses, so a hand-edited status cannot
+Rules 10 and 11 are the same predicate that `group close` uses, so a hand-edited status cannot
 hide a half-finished group. The project root is exempt, and a group with no tasks is silent, so
 a new group does not fail the gate before its first task exists.
 

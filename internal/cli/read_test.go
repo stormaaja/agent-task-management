@@ -115,6 +115,55 @@ func TestListFilters(t *testing.T) {
 	}
 }
 
+// TestNextHintsTasksInReview keeps the way back in view: review tasks are not ready work, so
+// `next` names them instead of offering them.
+func TestNextHintsTasksInReview(t *testing.T) {
+	h := newHarness(t, map[string]string{
+		"index.md":              projectIndex,
+		"phase-one/index.md":    groupIndex(1, "Phase one"),
+		"phase-one/f-review.md": taskSpec{id: "f-review", title: "Finished work", status: "review", body: "## Context\n\nWaiting.\n"}.file(),
+	})
+	stdout, stderr, code := h.run("next")
+	if code != cli.ExitOK {
+		t.Fatalf("code = %d, stderr = %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "f-review: in review — run atm show f-review") {
+		t.Errorf("next does not name the task in review:\n%s", stdout)
+	}
+	if strings.Contains(stdout, "Finished work") {
+		t.Errorf("next offers the task in review as work:\n%s", stdout)
+	}
+}
+
+// TestReviewStatus walks a task into review and out of `next`: the CLI parser, the store's
+// readiness rule and the filter all have to agree that a task waiting for a verdict is not work.
+func TestReviewStatus(t *testing.T) {
+	h := readStore(t)
+	if _, stderr, code := h.run("update", "b-todo", "--status", "review"); code != cli.ExitOK {
+		t.Fatalf("update --status review: code = %d, stderr = %q", code, stderr)
+	}
+	stdout, _, code := h.run("list", "--status", "review")
+	if code != cli.ExitOK {
+		t.Fatalf("list --status review: code = %d", code)
+	}
+	if got := idsFromLines(stdout); strings.Join(got, ",") != "b-todo" {
+		t.Errorf("list --status review = %v, want [b-todo]", got)
+	}
+	stdout, _, code = h.run("next")
+	if code != cli.ExitOK {
+		t.Fatalf("next: code = %d", code)
+	}
+	if strings.Contains(stdout, "b-todo  Parse the frontmatter") {
+		t.Errorf("next offers b-todo while it waits for a verdict:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, "b-todo: in review — run atm show b-todo") {
+		t.Errorf("next does not point at the task in review:\n%s", stdout)
+	}
+	if _, stderr, code := h.run("update", "b-todo", "--status", "reviewing"); code != cli.ExitUsage {
+		t.Errorf("unknown status: code = %d, stderr = %q, want %d", code, stderr, cli.ExitUsage)
+	}
+}
+
 func TestListRefusesAnEmptyTag(t *testing.T) {
 	h := readStore(t)
 	_, stderr, code := h.run("list", "--tag", "  ")

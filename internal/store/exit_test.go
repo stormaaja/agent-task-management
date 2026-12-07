@@ -37,11 +37,11 @@ func TestReviewGroupCreatesTheFirstReview(t *testing.T) {
 	if task.Group != "phase-one" {
 		t.Errorf("group = %q, want phase-one", task.Group)
 	}
-	if task.Status != StatusTodo || task.Priority != PriorityHigh {
-		t.Errorf("status/priority = %q/%d, want todo/%d", task.Status, task.Priority, PriorityHigh)
+	if task.Status != StatusReview || task.Priority != PriorityHigh {
+		t.Errorf("status/priority = %q/%d, want review/%d", task.Status, task.Priority, PriorityHigh)
 	}
-	if !equalStrings(task.Tags, []string{"review"}) {
-		t.Errorf("tags = %v, want [review]", task.Tags)
+	if len(task.Tags) != 0 {
+		t.Errorf("tags = %v, want none: the status says review", task.Tags)
 	}
 	if !task.Created.Equal(exitNow) || !task.Updated.Equal(exitNow) {
 		t.Errorf("timestamps = %v/%v, want the injected clock", task.Created, task.Updated)
@@ -97,6 +97,21 @@ func TestReviewGroupNumbersAndRefusesWhileOpen(t *testing.T) {
 
 	first.Status = StatusDone
 	if err := reload(t, s).SaveTask(first); err != nil {
+		t.Fatalf("close the first review: %v", err)
+	}
+	s = reload(t, s)
+
+	// A review that is still waiting for its verdict is open: the next one has to wait too.
+	first.Status = StatusReview
+	if err := s.SaveTask(first); err != nil {
+		t.Fatalf("reopen the first review: %v", err)
+	}
+	s = reload(t, s)
+	if _, err := s.ReviewGroup("phase-one", exitNow); !errors.As(err, new(*Conflict)) {
+		t.Fatalf("review while the first waits for a verdict: err = %v, want a Conflict", err)
+	}
+	first.Status = StatusDone
+	if err := s.SaveTask(first); err != nil {
 		t.Fatalf("close the first review: %v", err)
 	}
 	s = reload(t, s)
@@ -249,6 +264,13 @@ func TestCloseGroupRefusesAndWritesNothing(t *testing.T) {
 			criteria: "- [x] a criterion\n",
 			tasks:    []string{"phase-one-exit-review", "doing"},
 			blocker:  "newest exit review phase-one-exit-review is doing",
+		},
+		{
+			name:     "exit review waiting for a verdict",
+			status:   "active",
+			criteria: "- [x] a criterion\n",
+			tasks:    []string{"phase-one-exit-review", "review"},
+			blocker:  "1 task open (phase-one-exit-review)",
 		},
 		{
 			name:     "unchecked criteria",

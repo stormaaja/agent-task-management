@@ -114,7 +114,7 @@ var toolSpecs = []toolSpec{
 		schema: object(map[string]any{
 			"id":          str("Task id"),
 			"title":       str("New title"),
-			"status":      str("todo, doing, blocked, done or dropped"),
+			"status":      str("todo, doing, review, blocked, done or dropped"),
 			"priority":    integer("1 high, 2 normal, 3 low"),
 			"tags":        list("Replace the whole tag list"),
 			"add_tags":    list("Tags to add"),
@@ -218,7 +218,7 @@ var toolSpecs = []toolSpec{
 	},
 	{
 		name:        "tasks_check",
-		description: "Validate the whole store and report every finding: layout, ids, dependencies, cycles, stale tables, group states.",
+		description: "Validate the whole store and report every finding: layout, ids, dependencies, cycles, stale tables, done tasks with unchecked acceptance boxes, group states.",
 		schema:      object(nil),
 		run:         checkStore,
 	},
@@ -905,6 +905,6 @@ func statuses(description string) map[string]any {
 			map[string]any{"type": "string"},
 			map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 		},
-		"description": description + ": todo, doing, blocked, done or dropped",
+		"description": description + ": todo, doing, review, blocked, done or dropped",
 	}
 }

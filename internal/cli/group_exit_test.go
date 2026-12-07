@@ -62,7 +62,7 @@ func TestGroupReviewCreatesTheReview(t *testing.T) {
 	doc := string(src)
 	for _, want := range []string{
 		"id: phase-one-exit-review\n",
-		"status: todo\n",
+		"status: review\n",
 		"priority: 1\n",
 		"deps: [a-task]\n",
 		"## Criteria\n\nAs copied when this review was created; [index.md](./index.md) is authoritative.\n\n- one criterion\n- another\n",

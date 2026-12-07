@@ -50,14 +50,17 @@ empty update.
    `tasks_update`, and keep the rest of the body intact. Durable, non-obvious findings belong in
    the task, not in a separate store.
 6. **Close it.** `status: "done"` only when every acceptance box is met; tick the boxes in the
-   body in the same update.
+   body in the same update. A finished task that waits for someone else's verdict is set to
+   `review` instead: it leaves `tasks_next`, so find it again with a `review` status filter.
 7. **Validate structural changes.** `tasks_check` after adding, moving or bulk-editing tasks. It
-   reports duplicate ids, unknown statuses, missing dependencies, cycles and stale index tables.
+   reports duplicate ids, unknown statuses, missing dependencies, cycles, stale index tables and
+   `done` tasks whose acceptance boxes are unchecked.
 
 ## Status vocabulary
 
 - `todo` — ready to be picked.
 - `doing` — someone is working on it; that someone is you.
+- `review` — finished, waiting for a verdict; open, but not ready work, so `tasks_next` skips it.
 - `blocked` — waiting on something else; say what, in the body.
 - `done` — the acceptance criteria are met.
 - `dropped` — deliberately not done; say why, in the body.

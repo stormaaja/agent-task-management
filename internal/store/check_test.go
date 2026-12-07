@@ -377,6 +377,39 @@ func TestCloseBlockers(t *testing.T) {
 	assertFindings(t, s.Check(), path+": 1 task open (b-task)")
 }
 
+func TestCheckDoneTaskWithUncheckedAcceptance(t *testing.T) {
+	s := checkStore(t)
+	writeFile(t, filepath.Join(s.Dir, "phase-one", "index.md"), checkGroupIndexWith("dropped", ""))
+	writeFile(t, filepath.Join(s.Dir, "phase-one", "a-todo.md"),
+		acceptanceTaskSrc("a-todo", "done", "- [x] one\n- [ ] another\n- [ ] a third\n"))
+	s = reload(t, s)
+	refreshAll(t, s)
+	path := filepath.Join(s.Dir, "phase-one", "a-todo.md")
+	// A verdict recorded on a done task before its evidence exists is a finding, the same way a
+	// group cannot close over unchecked exit criteria.
+	assertFindings(t, reload(t, s).Check(), path+": done with 2 unchecked acceptance criteria")
+}
+
+func TestCheckCheckedAcceptanceIsClean(t *testing.T) {
+	s := checkStore(t)
+	writeFile(t, filepath.Join(s.Dir, "phase-one", "index.md"), checkGroupIndexWith("dropped", ""))
+	writeFile(t, filepath.Join(s.Dir, "phase-one", "a-todo.md"),
+		acceptanceTaskSrc("a-todo", "done", "- [x] one\n- [X] another\n"))
+	s = reload(t, s)
+	refreshAll(t, s)
+	assertFindings(t, reload(t, s).Check())
+}
+
+func TestCheckDroppedTaskWithUncheckedAcceptanceIsSilent(t *testing.T) {
+	s := checkStore(t)
+	writeFile(t, filepath.Join(s.Dir, "phase-one", "index.md"), checkGroupIndexWith("dropped", ""))
+	writeFile(t, filepath.Join(s.Dir, "phase-one", "a-todo.md"),
+		acceptanceTaskSrc("a-todo", "dropped", "- [ ] one\n"))
+	s = reload(t, s)
+	refreshAll(t, s)
+	assertFindings(t, reload(t, s).Check())
+}
+
 func TestCheckSeveralFindings(t *testing.T) {
 	s := checkStore(t)
 	mkdirAll(t, filepath.Join(s.Dir, "phase-two"))
@@ -390,6 +423,13 @@ func TestCheckSeveralFindings(t *testing.T) {
 	s = reload(t, s)
 	refreshAll(t, s)
 	assertFindings(t, reload(t, s).Check(), want...)
+}
+
+// acceptanceTaskSrc is checkTaskSrc with an Acceptance section: the boxes a verdict has to earn.
+func acceptanceTaskSrc(id, status, boxes string) string {
+	src := checkTaskSrc(id, status, "")
+	body := "## Context\n\nBody.\n\n## Acceptance\n\n" + boxes
+	return strings.Replace(src, "## Context\n\nBody.\n", body, 1)
 }
 
 // checkGroupIndexWith is checkGroupIndex with another status and an exit criterion section.

@@ -18,13 +18,14 @@ type Status string
 const (
 	StatusTodo    Status = "todo"
 	StatusDoing   Status = "doing"
+	StatusReview  Status = "review"
 	StatusBlocked Status = "blocked"
 	StatusDone    Status = "done"
 	StatusDropped Status = "dropped"
 )
 
 // statuses is the allowed set, in the order a task normally walks through it.
-var statuses = []Status{StatusTodo, StatusDoing, StatusBlocked, StatusDone, StatusDropped}
+var statuses = []Status{StatusTodo, StatusDoing, StatusReview, StatusBlocked, StatusDone, StatusDropped}
 
 func (s Status) Valid() bool {
 	for _, v := range statuses {

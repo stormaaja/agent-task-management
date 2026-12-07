@@ -75,6 +75,13 @@ func (s *Store) checkTasks() []Finding {
 		if ids[t.ID] > 1 {
 			out = append(out, Finding{Path: t.Path, Msg: fmt.Sprintf("duplicate id %q", t.ID)})
 		}
+		if t.Status == StatusDone {
+			// A verdict recorded before the evidence exists is the same half-done state as a
+			// group closed over unchecked exit criteria, so the gate is the same.
+			if n := uncheckedBoxes(t.Body, "Acceptance"); n > 0 {
+				out = append(out, Finding{Path: t.Path, Msg: fmt.Sprintf("done with %d unchecked %s", n, plural(n, "acceptance criterion", "acceptance criteria"))})
+			}
+		}
 		for _, dep := range t.Deps {
 			switch {
 			case dep == t.ID:
@@ -228,7 +235,7 @@ func (s *Store) CloseBlockers(g *Group) []string {
 	var open []string
 	for _, t := range s.TasksIn(g.Dir) {
 		switch t.Status {
-		case StatusTodo, StatusDoing, StatusBlocked:
+		case StatusTodo, StatusDoing, StatusReview, StatusBlocked:
 			open = append(open, t.ID)
 		}
 	}
@@ -261,11 +268,11 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-// hasOpenTask reports whether any task is todo, doing or blocked.
+// hasOpenTask reports whether any task is todo, doing, in review or blocked.
 func hasOpenTask(tasks []*Task) bool {
 	for _, t := range tasks {
 		switch t.Status {
-		case StatusTodo, StatusDoing, StatusBlocked:
+		case StatusTodo, StatusDoing, StatusReview, StatusBlocked:
 			return true
 		}
 	}
@@ -305,11 +312,25 @@ func exitReviewNumber(id, dir string) (int, bool) {
 	return n, true
 }
 
-// criteriaSection scans the "## Exit criteria" heading, matched case-insensitively, once: the text
-// of every checkbox below it, how many are unchecked, and whether the heading is there at all.
-// The section ends at the next level-1 or level-2 heading, and boxes in a fenced code block do not
-// count.
+// criteriaSection scans the "## Exit criteria" heading, matched case-insensitively, once: the
+// text of every checkbox below it, how many are unchecked, and whether the heading is there at
+// all. The section ends at the next level-1 or level-2 heading, and boxes in a fenced code block
+// do not count.
 func criteriaSection(body string) (criteria []string, unchecked int, found bool) {
+	return boxesSection(body, "Exit criteria")
+}
+
+// uncheckedBoxes counts the unchecked boxes of one level-2 section; a body without the section
+// has none unchecked.
+func uncheckedBoxes(body, title string) int {
+	_, unchecked, _ := boxesSection(body, title)
+	return unchecked
+}
+
+// boxesSection scans one level-2 heading, matched case-insensitively, once: the text of every
+// checkbox below it, how many are unchecked, and whether the heading is there at all. The section
+// ends at the next level-1 or level-2 heading, and boxes in a fenced code block do not count.
+func boxesSection(body, title string) (boxes []string, unchecked int, found bool) {
 	in, fence := false, ""
 	last := -1
 	for _, line := range strings.Split(lfBody(body), "\n") {
@@ -329,7 +350,7 @@ func criteriaSection(body string) (criteria []string, unchecked int, found bool)
 			continue
 		}
 		if level, text, ok := heading(trimmed); ok {
-			if level == 2 && strings.EqualFold(text, "Exit criteria") {
+			if level == 2 && strings.EqualFold(text, title) {
 				in, found = true, true
 				continue
 			}
@@ -342,31 +363,24 @@ func criteriaSection(body string) (criteria []string, unchecked int, found bool)
 			continue
 		}
 		if text, checked, ok := boxText(trimmed); ok {
-			criteria = append(criteria, text)
-			last = len(criteria) - 1
+			boxes = append(boxes, text)
+			last = len(boxes) - 1
 			if !checked {
 				unchecked++
 			}
 			continue
 		}
-		// An indented line under a criterion continues it: the index wraps long criteria, and a
+		// An indented line under a box continues it: the index wraps long criteria, and a
 		// truncated copy cannot be verified. A blank line or a paragraph at the margin ends it.
 		if trimmed == "" {
 			last = -1
 			continue
 		}
 		if last >= 0 && line != trimmed {
-			criteria[last] += " " + trimmed
+			boxes[last] += " " + trimmed
 		}
 	}
-	return criteria, unchecked, found
-}
-
-// uncheckedCriteria counts the unchecked boxes of the Exit criteria section; a body without the
-// section has none unchecked.
-func uncheckedCriteria(body string) int {
-	_, unchecked, _ := criteriaSection(body)
-	return unchecked
+	return boxes, unchecked, found
 }
 
 // heading splits a Markdown heading line into its level and trimmed text.

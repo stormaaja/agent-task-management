@@ -55,7 +55,7 @@ After this phase, the remaining phases are created and tracked with the tool its
 | cli-init | CLI init — create the store skeleton | done |
 | cli-reads | CLI reads — show, list, search, next | done |
 | cli-writes | CLI writes — new, update, move, rm | done |
-| dogfood | Dogfood — run the phase with atm | todo |
+| dogfood | Dogfood — run the phase with atm | done |
 | group-commands | Group commands — new, list, show | done |
 | group-exit | Group exit review and close | done |
 | index-refresh | Managed block rendering and refresh | done |

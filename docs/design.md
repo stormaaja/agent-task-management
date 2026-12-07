@@ -182,8 +182,29 @@ The MVP is one phase, built in five milestones. The tasks live in
 Every milestone is test-first: `make check` (gofmt, `go vet`, `go test -race`, `atm check`) must
 be green before a commit.
 
-## 12. Open questions
+## 12. Settled questions
 
-- Should `review` be a sixth status? Deferred until the dogfood shows a need.
-- Should groups carry a free-form `owner` or `starts`/`ends`? Deferred.
-- Should `atm` ship a generated `tasks.json` export for tools without MCP? Deferred.
+The MVP deferred three questions. Phase 2 settled them, and each answer is a rule now.
+
+**`review` is a sixth status.** `todo` promises that a task is ready to be picked up, and a task
+waiting for a verdict is not. The dogfood tagged such tasks `todo` plus `review`, which kept the
+tag convention working but left them in `next` and in every readiness filter. `review` sits
+between `doing` and `done` against a verdict, not between `todo` and `doing`: the task stays
+open, `next` never offers it, a dependency on it stays unmet, and `check` reports a `done` task
+whose `## Acceptance` boxes are still unchecked, so the verdict cannot be recorded before the
+evidence is. Exit reviews are created in `review`, without the `review` tag the dogfood used as
+a stand-in.
+
+**Groups carry no `owner` or `starts`/`ends`.** Those are assignment and scheduling, which §10
+keeps out of scope, and the frontmatter round-trip already keeps unknown keys verbatim. A team
+that wants them writes `owner: someone` by hand: the line survives every rewrite, but nothing
+reads it, so it appears in no index table, no JSON shape, no filter and no MCP tool. A field
+with no behaviour would be format for its own sake; the honest answer is that groups carry
+`kind`, `status`, `order` and the timestamps, and anything else is prose or an unknown key.
+
+**There is no `tasks.json` export.** The files are the system, and a generated second copy
+inside the repository is state that goes stale and needs a check of its own — the problem the
+managed blocks already solve for indexes, paid twice. A tool without MCP reads the same data in
+two calls: `atm list --json --full` for every task and `atm group list --json` for the groups;
+anything else reads the task files directly. A whole-store export would add a document shape to
+keep stable without adding a fact that is not already reachable.

@@ -165,6 +165,11 @@ Goal, scope, out of scope, acceptance criteria — written by hand.
 The project root index uses `kind: project` and its H1 is the project title. The spec prose is
 yours; the tool only touches the managed blocks.
 
+Those frontmatter fields are all a group has. An `owner` or `starts`/`ends` line is accepted as
+any other unknown key and preserved verbatim, but nothing reads it: it does not reach the index
+table, the JSON shape, a filter or an MCP tool. Write it by hand when a team wants it; treat it
+as a comment on the index, not a field of the format.
+
 `## Exit criteria` is the one heading with a meaning: `group close` requires the section to hold
 at least one checkbox and every checkbox below it to be checked. The heading is matched
 case-insensitively; prose at the margin is ignored. An indented line under a box continues it,
@@ -413,6 +418,11 @@ own object, with the task counts, and `group new` and `group show` include the b
   "body": "\n# Phase 1 — MVP\n..."
 }
 ```
+
+There is no whole-store export and no `tasks.json`. Every task with its body is two calls away —
+`atm list --json --full` and `atm group list --json` — and the task files themselves are the
+same data, so a tool without MCP reads one or the other rather than a generated copy that would
+have to be kept fresh.
 
 ## 8. MCP server
 

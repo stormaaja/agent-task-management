@@ -6,7 +6,7 @@ priority: 3
 tags: [bug, mcp]
 deps: []
 created: 2026-12-07T16:54:13Z
-updated: 2026-12-07T18:55:27Z
+updated: 2026-12-07T18:58:05Z
 ---
 
 ## Context
@@ -30,3 +30,11 @@ narrower than its CLI twin, which is the asymmetry this phase set out to remove.
 path `nextTasks` takes, so the normalisation cannot drift between the two tools.
 `TestTasksHintsTags` covers an uppercased tag matching, a tag the task does not carry returning
 nothing, the group hint surviving a tag filter, and an empty tag being refused.
+
+The tag scope lives in `store.Hints` already, not in the tool: the group loop has no tag check, so
+"the group hints stay unfiltered" is a property of the store rule rather than a second condition
+the MCP surface could forget.
+
+**Done.** Reviewer sub-agent: `VERDICT: GREEN`, two non-blocking findings taken (the `hint` type
+moved above `TestTasksHints`'s comment, and `docs/design.md` now says "narrow by `group` and
+`tags`"). `make check` green. Commit `bf09fbf`.

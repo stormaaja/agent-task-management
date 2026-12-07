@@ -26,6 +26,20 @@ Body about %s.
 `, id, id, status, priority, strings.Join(tags, ", "), strings.Join(deps, ", "), id)
 }
 
+// queryGroupIndex is a group index at a given order, so a test can say which group ranks first.
+func queryGroupIndex(order int, title string) string {
+	return fmt.Sprintf(`---
+kind: phase
+status: active
+order: %d
+created: 2026-12-04T11:50:01Z
+updated: 2026-12-04T11:50:01Z
+---
+
+# %s
+`, order, title)
+}
+
 // queryStore writes a store with a root task, two groups and a nested group, and returns it
 // loaded.
 func queryStore(t *testing.T) *Store {
@@ -179,6 +193,36 @@ func TestReviewIsNotReady(t *testing.T) {
 		t.Errorf("Query(status review) = %v, want %v", got, want)
 	}
 	if got, want := ids(s.TasksInReview()), []string{"verdict"}; !equalStrings(got, want) {
+		t.Errorf("TasksInReview() = %v, want %v", got, want)
+	}
+}
+
+// TestTasksInReviewOrder pins the order behind the review hints: priority, then group order,
+// then id. Removing the priority comparison moves zz-first from the front to the very back:
+// group order would then put every group-a task ahead of it, and inside group-b it has the
+// greatest id. Removing the group-rank comparison moves aa-after ahead of both aa-second and
+// zz-tie, because id alone would decide across the two groups. The single-review
+// test that came before this one stayed green under both, which is why the comparison could
+// drift from the comment once already. The id key is the last word on a tie rather than a
+// reordering: the store loads its tasks in id order, so only priority and group rank can move
+// one ahead of another.
+func TestTasksInReviewOrder(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".tasks")
+	writeFile(t, filepath.Join(dir, "index.md"), checkProjectIndex)
+	writeFile(t, filepath.Join(dir, "group-a", "index.md"), queryGroupIndex(1, "Group a"))
+	writeFile(t, filepath.Join(dir, "group-b", "index.md"), queryGroupIndex(2, "Group b"))
+
+	writeFile(t, filepath.Join(dir, "group-a", "aa-second.md"), queryTask("aa-second", "review", 2, nil, nil))
+	writeFile(t, filepath.Join(dir, "group-a", "zz-tie.md"), queryTask("zz-tie", "review", 2, nil, nil))
+	writeFile(t, filepath.Join(dir, "group-b", "zz-first.md"), queryTask("zz-first", "review", 1, nil, nil))
+	writeFile(t, filepath.Join(dir, "group-b", "aa-after.md"), queryTask("aa-after", "review", 2, nil, nil))
+	// mm-tie and nn-tie share a group and a priority: the id is the only key left between them.
+	writeFile(t, filepath.Join(dir, "group-b", "mm-tie.md"), queryTask("mm-tie", "review", 3, nil, nil))
+	writeFile(t, filepath.Join(dir, "group-b", "nn-tie.md"), queryTask("nn-tie", "review", 3, nil, nil))
+	s := mustLoad(t, dir)
+
+	want := []string{"zz-first", "aa-second", "zz-tie", "aa-after", "mm-tie", "nn-tie"}
+	if got := ids(s.TasksInReview()); !equalStrings(got, want) {
 		t.Errorf("TasksInReview() = %v, want %v", got, want)
 	}
 }

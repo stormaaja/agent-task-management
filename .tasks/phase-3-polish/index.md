@@ -41,7 +41,7 @@ hints ignore a filter they sit next to; and the order behind them is only half p
 | give-tasks-hints-a-tags-filter | Give tasks_hints a tags filter | todo |
 | give-tasks-next-a-hints-channel | Give tasks_next a hints channel | done |
 | next-tag-narrows-the-review-hints | next --tag narrows the review hints | done |
-| pin-the-order-of-tasksinreview | Pin the order of TasksInReview | todo |
+| pin-the-order-of-tasksinreview | Pin the order of TasksInReview | done |
 <!-- /atm:tasks -->
 
 ## Groups

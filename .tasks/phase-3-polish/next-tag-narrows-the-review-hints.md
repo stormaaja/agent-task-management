@@ -6,7 +6,7 @@ priority: 3
 tags: [bug, cli]
 deps: []
 created: 2026-12-07T13:17:47Z
-updated: 2026-12-07T16:54:24Z
+updated: 2026-12-07T16:54:47Z
 ---
 
 ## Context
@@ -41,4 +41,4 @@ that calls `tasks_next` with `tags` and then `tasks_hints` gets hints the CLI na
 Raised as `give-tasks-hints-a-tags-filter` (R12), since it changes an MCP tool's arguments and
 that is not this task's diff.
 
-**Done.** Reviewer sub-agent: `VERDICT: GREEN`; `make check` green.
+**Done.** Reviewer sub-agent: `VERDICT: GREEN`; `make check` green. Commit `1800b5d`.

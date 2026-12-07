@@ -275,7 +275,7 @@ func TestToolsList(t *testing.T) {
 	}
 	want := []string{
 		"tasks_list", "tasks_search", "tasks_get", "tasks_add", "tasks_update", "tasks_move",
-		"tasks_rm", "tasks_next", "tasks_groups", "tasks_group_add", "tasks_group_get", "tasks_group_update",
+		"tasks_rm", "tasks_next", "tasks_hints", "tasks_groups", "tasks_group_add", "tasks_group_get", "tasks_group_update",
 		"tasks_group_status", "tasks_group_review", "tasks_group_close", "tasks_index",
 		"tasks_check",
 	}
@@ -1117,6 +1117,7 @@ func TestReadToolsDoNotWrite(t *testing.T) {
 		{"tasks_search", map[string]any{"query": "task"}},
 		{"tasks_get", map[string]any{"id": "b-todo"}},
 		{"tasks_next", map[string]any{}},
+		{"tasks_hints", map[string]any{}},
 		{"tasks_groups", map[string]any{}},
 		{"tasks_group_get", map[string]any{"group": "phase-one"}},
 		{"tasks_check", map[string]any{}},
@@ -1441,5 +1442,60 @@ func TestTasksNextFilters(t *testing.T) {
 
 	if msg := c.toolFails("tasks_next", map[string]any{"tags": []string{" "}}); !strings.Contains(msg, "empty tag") {
 		t.Errorf("error = %q, want it to refuse an empty tag", msg)
+	}
+}
+
+// TestTasksHints keeps both things `tasks_next` cannot say in view: a group whose next step is
+// its exit review, and a task waiting for a verdict. Hints are advisory, so the ready list stays
+// the only work.
+func TestTasksHints(t *testing.T) {
+	dir := fixtureStore(t)
+	c := newClient(t, dir)
+
+	type hint struct {
+		Kind    string `json:"kind"`
+		Group   string `json:"group"`
+		ID      string `json:"id"`
+		Message string `json:"message"`
+	}
+	var hints []hint
+
+	c.toolJSON("tasks_hints", map[string]any{}, &hints)
+	if len(hints) != 0 {
+		t.Errorf("tasks_hints = %+v, want none: the group still has open work", hints)
+	}
+
+	var task store.TaskJSON
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "status": "review"}, &task)
+	c.toolJSON("tasks_hints", map[string]any{}, &hints)
+	if len(hints) != 1 || hints[0].Kind != "task-review" || hints[0].ID != "b-todo" {
+		t.Fatalf("tasks_hints = %+v, want one task-review hint for b-todo", hints)
+	}
+	if !strings.Contains(hints[0].Message, "tasks_get b-todo") {
+		t.Errorf("message = %q, want it to name tasks_get", hints[0].Message)
+	}
+	// The hint is advisory: the ready list stays empty while the verdict is pending.
+	var next []store.TaskJSON
+	c.toolJSON("tasks_next", map[string]any{}, &next)
+	if len(next) != 0 {
+		t.Errorf("tasks_next = %+v, want none: a hint is not work", next)
+	}
+
+	c.toolJSON("tasks_update", map[string]any{"id": "b-todo", "status": "done"}, &task)
+	c.toolJSON("tasks_hints", map[string]any{}, &hints)
+	if len(hints) != 1 || hints[0].Kind != "group-review" || hints[0].Group != "phase-one" {
+		t.Fatalf("tasks_hints = %+v, want one group-review hint for phase-one", hints)
+	}
+	if !strings.Contains(hints[0].Message, "tasks_group_review phase-one") {
+		t.Errorf("message = %q, want it to name tasks_group_review", hints[0].Message)
+	}
+
+	// The group filter narrows the hints too.
+	c.toolJSON("tasks_hints", map[string]any{"group": "phase-one"}, &hints)
+	if len(hints) != 1 {
+		t.Errorf("tasks_hints(group phase-one) = %+v, want one", hints)
+	}
+	if msg := c.toolFails("tasks_hints", map[string]any{"group": "nope"}); !strings.Contains(msg, `no group "nope"`) {
+		t.Errorf("unknown group error = %q", msg)
 	}
 }

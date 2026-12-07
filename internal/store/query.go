@@ -232,6 +232,44 @@ func (s *Store) GroupsReadyForReview() []*Group {
 	return out
 }
 
+// Hint kinds: the two things `next` cannot offer, because neither is ready work — a group whose
+// next step is its exit review, and a task waiting for a verdict.
+const (
+	HintGroupReview = "group-review"
+	HintTaskReview  = "task-review"
+)
+
+// Hint is one next step `next` cannot list. It carries the facts, not a sentence: the CLI and the
+// MCP tool word it for their own caller, and a hint never enters the ready list.
+//
+// A group gets its exit review when it has tasks and no open task; a task waits for a verdict
+// when it is in review. Both are open work in the store, and neither is work to offer.
+type Hint struct {
+	Kind  string
+	Group string // group directory
+	ID    string // task id; empty for HintGroupReview
+}
+
+// Hints returns what `next` cannot offer, narrowed by the query's group filter the way the ready
+// list is: first the groups ready for their exit review, then the tasks waiting for a verdict.
+// The order is the CLI's, which prints group hints first.
+func (s *Store) Hints(q Query) []Hint {
+	out := make([]Hint, 0)
+	for _, g := range s.GroupsReadyForReview() {
+		if q.ByGroup && g.Dir != q.Group {
+			continue
+		}
+		out = append(out, Hint{Kind: HintGroupReview, Group: g.Dir})
+	}
+	for _, t := range s.TasksInReview() {
+		if q.ByGroup && t.Group != q.Group {
+			continue
+		}
+		out = append(out, Hint{Kind: HintTaskReview, Group: t.Group, ID: t.ID})
+	}
+	return out
+}
+
 // hasStatus reports whether the list carries status.
 func hasStatus(statuses []Status, status Status) bool {
 	for _, want := range statuses {

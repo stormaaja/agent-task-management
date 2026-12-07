@@ -145,7 +145,7 @@ var toolSpecs = []toolSpec{
 	},
 	{
 		name:        "tasks_next",
-		description: "Ready tasks: todo, every dependency done. By priority, then group order, then id.",
+		description: "Ready tasks: todo, every dependency done. By priority, then group order, then id. A review waiting or a group ready for its exit review is not here: ask tasks_hints.",
 		schema: object(map[string]any{
 			"group": str("Only tasks in this group (directory or name)"),
 			"tags":  list("Only tasks carrying every one of these tags"),
@@ -153,6 +153,12 @@ var toolSpecs = []toolSpec{
 			"full":  boolean("Include each task's body"),
 		}),
 		run: nextTasks,
+	},
+	{
+		name:        "tasks_hints",
+		description: "What tasks_next cannot offer: a group whose next step is its exit review, and a task waiting for a verdict. Advisory, never ready work.",
+		schema:      object(map[string]any{"group": str("Only hints for this group (directory or name)")}),
+		run:         nextHints,
 	},
 	{
 		name:        "tasks_groups",
@@ -567,6 +573,51 @@ func nextTasks(s *Server, raw json.RawMessage) (any, error) {
 	q.Tags = tags
 	tasks := st.Next(q, a.Limit)
 	return taskListJSON(tasks, a.Full), nil
+}
+
+// hintJSON is one hint as the MCP surface words it: the facts of a store.Hint plus a sentence
+// that names the tool to call, because an agent reading the tool has no CLI. The kind stays, so
+// a client can group its own answer instead of parsing the message.
+type hintJSON struct {
+	Kind    string `json:"kind"`
+	Group   string `json:"group"`
+	ID      string `json:"id,omitempty"`
+	Message string `json:"message"`
+}
+
+// nextHints returns what tasks_next cannot offer: a group whose next step is its exit review,
+// and a task waiting for a verdict. It is a separate tool because tasks_next's result is an
+// array of tasks that an existing client already parses, and a hint is not a task.
+func nextHints(s *Server, raw json.RawMessage) (any, error) {
+	var a struct {
+		Group *string `json:"group"`
+	}
+	if err := decodeArgs(raw, &a); err != nil {
+		return nil, err
+	}
+	st, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	q, err := groupFilter(st, a.Group)
+	if err != nil {
+		return nil, err
+	}
+	hints := st.Hints(q)
+	out := make([]hintJSON, len(hints))
+	for i, h := range hints {
+		hint := hintJSON{Kind: h.Kind, Group: h.Group, ID: h.ID}
+		switch h.Kind {
+		case store.HintGroupReview:
+			hint.Message = fmt.Sprintf("%s: no open tasks — run tasks_group_review %s", h.Group, h.Group)
+		case store.HintTaskReview:
+			hint.Message = fmt.Sprintf("%s: in review — run tasks_get %s", h.ID, h.ID)
+		default:
+			return nil, fmt.Errorf("hint %q: no wording for this kind", h.Kind)
+		}
+		out[i] = hint
+	}
+	return out, nil
 }
 
 func listGroups(s *Server, raw json.RawMessage) (any, error) {

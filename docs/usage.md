@@ -459,6 +459,7 @@ repository or pass `--dir`. Logs go to stderr.
 | `tasks_move` | `id`, `group` |
 | `tasks_rm` | `id`, `force?` |
 | `tasks_next` | `group?`, `tags?`, `limit?`, `full?` |
+| `tasks_hints` | `group?` |
 | `tasks_groups` | `parent?` |
 | `tasks_group_add` | `name`, `kind`, `title?`, `parent?`, `order?` |
 | `tasks_group_get` | `group` |
@@ -477,6 +478,24 @@ extension, because the CLI's `search` has no `--priority`; the tool description 
 `tasks_next` takes `group`, `tags`, `limit` and `full` and nothing else: it has no `status`,
 since every ready task is `todo` already, and no `priority`. An argument a tool does not take is
 ignored rather than refused, as for every other tool.
+
+`tasks_hints` is the MCP side of the lines `atm next` prints: a group that has no open task and
+is neither `done` nor `dropped`, and a task waiting for a verdict. They are not in `tasks_next`
+because neither is ready work. The tool takes `group?`, which narrows the hints the way it
+narrows the ready list, and returns one object per hint, groups first:
+
+```json
+[
+  { "kind": "group-review", "group": "phase-1-mvp",
+    "message": "phase-1-mvp: no open tasks — run tasks_group_review phase-1-mvp" },
+  { "kind": "task-review", "group": "phase-1-mvp", "id": "phase-1-mvp-exit-review",
+    "message": "phase-1-mvp-exit-review: in review — run tasks_get phase-1-mvp-exit-review" }
+]
+```
+
+`kind` is `group-review` or `task-review`, `id` is absent on a group hint, and `message` is the
+sentence for a reader who has the tools, not the CLI. Hints stay advisory: they never enter the
+ready list, so a task in review cannot be mistaken for work.
 
 Results use the same JSON shape as `--json`. Problems such as an unknown id, a taken id or an
 update without fields come back as a tool error the agent can read and correct (the result

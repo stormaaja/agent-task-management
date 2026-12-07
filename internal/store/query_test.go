@@ -228,3 +228,40 @@ func TestGroupsReadyForReview(t *testing.T) {
 		t.Errorf("GroupsReadyForReview() = %v, want %v: a task in review is still open", got, want)
 	}
 }
+
+// TestHints pins what `next` cannot offer: the groups whose next step is an exit review, and the
+// tasks waiting for a verdict. Both surfaces — the CLI's printed lines and the MCP tool — read
+// this list, so they cannot disagree about which.
+func TestHints(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".tasks")
+	writeFile(t, filepath.Join(dir, "index.md"), checkProjectIndex)
+	writeFile(t, filepath.Join(dir, "ready", "index.md"), checkGroupIndexWith("active", ""))
+	writeFile(t, filepath.Join(dir, "open", "index.md"), checkGroupIndexWith("active", ""))
+	writeFile(t, filepath.Join(dir, "verdict", "index.md"), checkGroupIndexWith("active", ""))
+	writeFile(t, filepath.Join(dir, "ready", "a.md"), queryTask("a", "done", 2, nil, nil))
+	writeFile(t, filepath.Join(dir, "open", "b.md"), queryTask("b", "todo", 2, nil, nil))
+	writeFile(t, filepath.Join(dir, "verdict", "v.md"), queryTask("v", "review", 2, nil, nil))
+	s := mustLoad(t, dir)
+
+	describe := func(hints []Hint) []string {
+		out := make([]string, len(hints))
+		for i, h := range hints {
+			out[i] = h.Kind + " " + h.Group + " " + h.ID
+		}
+		return out
+	}
+
+	want := []string{"group-review ready ", "task-review verdict v"}
+	if got := describe(s.Hints(Query{})); !equalStrings(got, want) {
+		t.Errorf("Hints() = %v, want %v", got, want)
+	}
+
+	// A group filter narrows both kinds the way it narrows the ready list.
+	want = []string{"task-review verdict v"}
+	if got := describe(s.Hints(Query{Group: "verdict", ByGroup: true})); !equalStrings(got, want) {
+		t.Errorf("Hints(group verdict) = %v, want %v", got, want)
+	}
+	if got := s.Hints(Query{Group: "open", ByGroup: true}); len(got) != 0 {
+		t.Errorf("Hints(group open) = %v, want none: its only task is ready work", describe(got))
+	}
+}

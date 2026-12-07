@@ -188,7 +188,8 @@ be green before a commit.
 
 ## 12. Settled questions
 
-The MVP deferred three questions. Phase 2 settled them, and each answer is a rule now.
+The MVP deferred three questions. Phase 2 settled them, and each answer is a rule now. Phase 3
+added a fourth.
 
 **`review` is a sixth status.** `todo` promises that a task is ready to be picked up, and a task
 waiting for a verdict is not. The dogfood tagged such tasks `todo` plus `review`, which kept the
@@ -212,3 +213,14 @@ managed blocks already solve for indexes, paid twice. A tool without MCP reads t
 two calls: `atm list --json --full` for every task and `atm group list --json` for the groups;
 anything else reads the task files directly. A whole-store export would add a document shape to
 keep stable without adding a fact that is not already reachable.
+
+**The hints are a tool, not a field.** `tasks_next` answers with an array of tasks, and a client
+that already parses it — the skills and every test written against them — must keep getting
+that array. A hint is not a task: a group waiting for its exit review has no task to carry, and
+a task waiting for a verdict is precisely not ready work. Wrapping the array in an object would
+break the contract, adding a field to a task would put a lie in the data, and a `_meta` entry is
+the protocol's channel for data the client ignores, so the model would still learn nothing.
+`tasks_hints` is therefore a second read beside `tasks_next`, narrow by `group`, and the
+`tasks_next` description points at it. The two read the same store method the CLI hints read, so
+the surfaces can differ only in wording — the CLI names `atm group review`, the tool names
+`tasks_group_review` — and never in which hints exist or in what order.

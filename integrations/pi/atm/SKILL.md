@@ -25,6 +25,7 @@ hand unless the tool is missing and the user asks for it.
 | `tasks_move` | Move a task to another group, keeping its id |
 | `tasks_rm` | Delete a task; refused while another task depends on it, unless `force` |
 | `tasks_next` | Ready tasks: todo, every dependency done, by priority; filter by `group`, `tags` |
+| `tasks_hints` | What `tasks_next` cannot offer: a group waiting for its exit review, a task waiting for a verdict |
 | `tasks_groups` | Groups under a parent, with their task counts |
 | `tasks_group_add` | Create a group and its index skeleton |
 | `tasks_group_get` | One group's index: spec, exit criteria and task table |
@@ -51,7 +52,7 @@ empty update.
    the task, not in a separate store.
 6. **Close it.** `status: "done"` only when every acceptance box is met; tick the boxes in the
    body in the same update. A finished task that waits for someone else's verdict is set to
-   `review` instead: it leaves `tasks_next`, so find it again with a `review` status filter.
+   `review` instead: it leaves `tasks_next`, so `tasks_hints` names it again.
 7. **Validate structural changes.** `tasks_check` after adding, moving or bulk-editing tasks. It
    reports duplicate ids, unknown statuses, missing dependencies, cycles, stale index tables and
    `done` tasks whose acceptance boxes are unchecked.

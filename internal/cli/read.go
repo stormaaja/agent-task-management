@@ -216,21 +216,19 @@ func (c *command) next(args []string) error {
 }
 
 // printHints names what `next` cannot offer: the groups that have no open tasks but are not
-// closed yet, and the tasks waiting for a verdict. A --group filter narrows the hints to that
-// group.
+// closed yet, and the tasks waiting for a verdict. The store decides which; this only words
+// them for the CLI. A --group filter narrows the hints to that group.
 func (c *command) printHints(s *store.Store, groupDir string, byGroup, afterTasks bool) error {
 	var hints []string
-	for _, g := range s.GroupsReadyForReview() {
-		if byGroup && g.Dir != groupDir {
-			continue
+	for _, h := range s.Hints(store.Query{Group: groupDir, ByGroup: byGroup}) {
+		switch h.Kind {
+		case store.HintGroupReview:
+			hints = append(hints, fmt.Sprintf("%s: no open tasks — run atm group review %s", h.Group, h.Group))
+		case store.HintTaskReview:
+			hints = append(hints, fmt.Sprintf("%s: in review — run atm show %s", h.ID, h.ID))
+		default:
+			return failf(ExitError, "hint %q: no wording for this kind", h.Kind)
 		}
-		hints = append(hints, fmt.Sprintf("%s: no open tasks — run atm group review %s", g.Dir, g.Dir))
-	}
-	for _, t := range s.TasksInReview() {
-		if byGroup && t.Group != groupDir {
-			continue
-		}
-		hints = append(hints, fmt.Sprintf("%s: in review — run atm show %s", t.ID, t.ID))
 	}
 	if len(hints) == 0 {
 		return nil

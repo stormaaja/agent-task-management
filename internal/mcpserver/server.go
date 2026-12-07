@@ -201,7 +201,7 @@ Work the same way the repository does:
    table are there, and the tasks are work items under it.
 2. Claim one task by setting it to doing with tasks_update before you start, never two at once.
    A finished task that waits for a verdict is set to review: tasks_next does not offer it, so
-   find those with tasks_list and a status filter.
+   call tasks_hints, which names the review and the groups ready for their exit review.
 3. Read a task's body before changing it; append what you learned under its "## Notes" heading
    with tasks_update and keep the body's structure.
 4. Mark a task done only when its acceptance criteria are met.

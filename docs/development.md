@@ -156,3 +156,50 @@ Conventional Commits: `type(scope): description`, imperative, lowercase, no trai
   edits inside them are overwritten and `tasks_check` reports them as stale.
 - Generated binaries (`/atm`) stay untracked.
 - Vendored code and large fixtures are not committed.
+
+## 10. Release
+
+A release is a tag, and the tag is the version: no `VERSION` file, no constant to bump.
+`.github/workflows/release.yml` runs `make check` on the tagged commit and then GoReleaser, which
+builds the four tarballs and `checksums.txt` from `.goreleaser.yaml` and publishes them on GitHub
+Releases. Tags are cut by hand — a tag is a judgement about what changed.
+
+### Before the tag
+
+1. `make check` is green on `main`, and the tree is clean.
+2. `make release-check` validates `.goreleaser.yaml` (needs GoReleaser v2.20+).
+3. `make release-snapshot`, unpack one tarball and run `atm version` on the binary. The version
+   line is a placeholder (`0.0.0-SNAPSHOT-<sha>` or similar) — the tag supplies the real one —
+   so check that `commit:` matches `git rev-parse --short HEAD` and `built:` is today.
+4. Read the changelog once: `git log --oneline` since the last tag, or all of history for the
+   first release. The snapshot does not generate one; on the tag, GoReleaser turns those subjects
+   into the release body, so a misleading subject is worth rewording now or explaining in the
+   release body.
+
+### Choosing the version
+
+| Change since the last tag | Bump |
+| ------------------------- | ---- |
+| `feat` | minor |
+| `fix`, or anything that only repairs behaviour | patch |
+| a breaking change while the major is `0`, marked `!` or `BREAKING CHANGE:` | minor |
+| a breaking change after `1.0.0` | major |
+
+`1.0.0` is not promised in advance: it is tagged when the CLI, the formats and the MCP tool set
+have stopped moving. The tag carries a `v`, the binary reports the version without it.
+
+### The tag
+
+```console
+$ make check
+$ git tag -a v0.1.0 -m v0.1.0
+$ git push origin v0.1.0
+```
+
+The push starts the workflow: the gate job runs `make check` again on the tagged commit, then the
+release job builds with `fetch-depth: 0` so the changelog can see the tags, and publishes. A
+`workflow_dispatch` run never publishes — it runs the same build with `--skip=publish`, and a
+snapshot when the ref is not a tag — so the workflow can be exercised before the first release.
+
+A published release is immutable. A broken artifact is fixed by a new patch tag, never by moving
+or deleting the tag: the checksum in a bug report must keep meaning one build.

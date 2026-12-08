@@ -4,13 +4,48 @@
 the same source of truth. This page is the reference for using it: the folder layout, the file
 formats, the CLI and the MCP tools.
 
-Status: v0, the phase 1 contract. Every command below exists and is tested; the formats are
-what the tool reads and writes.
+Status: heading for v0.1.0, the first release: the install lines in §1 are what that tag
+publishes, built by `.goreleaser.yaml` and published by `.github/workflows/release.yml` on the
+tag. Everything else on this page exists on `main` and is tested, and the release cycle is
+`docs/development.md` §10.
 
 ## 1. Getting started
 
-If this is the first time using `atm` in a project, run `atm init`; it creates `.tasks/index.md`.
-Then:
+Install `atm` one of two ways, whichever fits the machine.
+
+**The release tarball** needs no Go toolchain. Take the asset for your OS and architecture from
+the release page (`linux` or `darwin`, `amd64` or `arm64`), check it against `checksums.txt` and
+put the binary on `PATH`:
+
+```console
+$ base=https://github.com/stormaaja/agent-task-management/releases/download/v0.1.0
+$ curl -LO "$base/atm_0.1.0_linux_amd64.tar.gz" -LO "$base/checksums.txt"
+$ sha256sum -c checksums.txt --ignore-missing
+$ tar -xzf atm_0.1.0_linux_amd64.tar.gz atm
+$ install -m 755 atm /usr/local/bin/atm
+```
+
+If `/usr/local/bin` is not writable, prefix the last line with `sudo`, or install into
+`~/.local/bin` and keep that on `PATH`. On macOS use
+`shasum -a 256 -c checksums.txt --ignore-missing`; swap `linux_amd64` for `darwin_arm64` and so
+on.
+
+The tarball build reports the version, the commit and the build date (§5.4), because a bug
+report that cannot name its build names nothing.
+
+**With Go 1.27 or newer** the module installs by tag, and the version is the tag:
+
+```console
+$ go install github.com/stormaaja/agent-task-management/cmd/atm@v0.1.0
+```
+
+`go install` passes no build flags, so this build reports `0.1.0` and no commit or date. That is
+the whole difference between the two paths, and §5.4 says it out loud.
+
+Working on `atm` itself, neither path applies: clone the repository, then `make install` (or
+`make build` and run `./atm`) with Go 1.27+. `docs/development.md` §1 has the checkout.
+
+Then, in a project, run `atm init`; it creates `.tasks/index.md`. For example:
 
 ```console
 $ atm group new phase-1 --kind phase --title "Phase 1 — Foundation"

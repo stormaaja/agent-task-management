@@ -20,7 +20,7 @@ writes those files by hand; the tools exist so that it does not have to.
 | work tasks and groups through the `tasks_*` tools | `docs/usage.md` |
 | write, test, review or ship code in this repo | `docs/development.md` |
 | ask why the formats and folders look like this | `docs/design.md` |
-| see what this phase delivers | `.tasks/phase-1-mvp/index.md` |
+| see what the active phase delivers | `.tasks/phase-4-release/index.md` |
 
 The guides do not restate each other. `docs/development.md` holds the setup, the task cycle,
 the commands and the definition of done; `docs/usage.md` holds the file formats, the CLI
@@ -70,3 +70,6 @@ reference and the MCP tools.
 | `.tasks/` | the project's backlog: `index.md` plus one folder per group |
 | `docs/` | design, development guide, usage reference |
 | `.githooks/pre-commit` | runs `make check` (installed with `make install-hooks`) |
+| `.goreleaser.yaml` | the release build: four tarballs, `checksums.txt`, the changelog |
+| `.github/workflows/release.yml` | the one workflow: `make check`, then publish on a `v*` tag |
+| `dist/` | release artifacts from `make release-snapshot`; generated, not committed |

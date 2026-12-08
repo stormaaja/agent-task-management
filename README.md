@@ -7,12 +7,31 @@ edit through the same tools, with no daemon, no account and no lock-in.
 
 ## Quick start
 
-```sh
-git clone https://github.com/stormaaja/agent-task-management
-cd agent-task-management
-make install          # go install ./cmd/atm; `make build` leaves ./atm instead
-                      # needs Go 1.27+ and ~/go/bin on PATH
+Install a release build, either from the tarball (no toolchain; `linux`/`darwin`, `amd64`/`arm64`)
+or with Go 1.27+:
 
+```sh
+# Tarball: swap linux_amd64 for the asset that matches your machine.
+base=https://github.com/stormaaja/agent-task-management/releases/download/v0.1.0
+curl -LO "$base/atm_0.1.0_linux_amd64.tar.gz" -LO "$base/checksums.txt"
+sha256sum -c checksums.txt --ignore-missing
+tar -xzf atm_0.1.0_linux_amd64.tar.gz atm
+install -m 755 atm /usr/local/bin/atm   # sudo, or ~/.local/bin on PATH, if needed
+
+# Or install the module at the tag.
+go install github.com/stormaaja/agent-task-management/cmd/atm@v0.1.0
+```
+
+The tarball build reports its version, commit and build date; `go install` reports the version
+alone. [Usage §1](docs/usage.md#1-getting-started) has the details, including how the two paths
+differ.
+
+Working on `atm` itself: clone the repository, then `make install` (or `make build` and run
+`./atm`) with Go 1.27+.
+
+Then, in a project:
+
+```sh
 cd ~/my-project
 atm init
 atm group new phase-1 --kind phase --title "Phase 1 — Foundation"
@@ -31,9 +50,13 @@ Agents read and write the same backlog through the MCP server, `atm mcp` on stdi
 
 ## Status
 
-Phases 1 (MVP) and 2 are done: the store, the CLI (`init`, `new`, `show`, `list`, `search`,
-`update`, `move`, `rm`, `next`, `group`, `index`, `check`), the MCP server and both backlogs under
-[`.tasks/`](.tasks/index.md) work today, and `review` is a task status of its own. Phase 3 collects
-the polish the phase-2 audit left, and a `backlog` group keeps the v0 non-goals visible until
-they are decided. No release yet — no tags, no packages, no CI; clone and `make install`. The
-gate is local: `make check` plus a reviewer reading the diff.
+Phases 1 (MVP), 2 and 3 are done: the store, the CLI (`init`, `new`, `show`, `list`, `search`,
+`update`, `move`, `rm`, `next`, `group`, `index`, `check`, `mcp`, `version`), the MCP server and
+the backlogs under [`.tasks/`](.tasks/index.md) work today, `review` is a task status of its own,
+and the next-step hints have their own channel. Phase 4 turns that into a release: `atm version`
+names the version, commit and build date, and `v0.1.0` is the first tag — it publishes four
+tarballs plus `checksums.txt` to
+[GitHub Releases](https://github.com/stormaaja/agent-task-management/releases), and the install
+lines above are what it publishes. The build is `.goreleaser.yaml`, the publish is
+`.github/workflows/release.yml`, and the publish runs only on a tag. The gate stays local —
+`make check` plus a reviewer reading the diff.

@@ -56,7 +56,7 @@ instead of a repository checkout. The decisions are `docs/design.md` §13; this 
 | report-the-build-identity | Report the build identity from atm version | done |
 | reword-the-phase-4-exit-criterion-on-a-plain-go-build | Reword the phase 4 exit criterion on a plain go build | done |
 | ship-v0-1-0 | Ship v0.1.0 | todo |
-| write-the-release-runbook | Write the install page and the release runbook | todo |
+| write-the-release-runbook | Write the install page and the release runbook | doing |
 <!-- /atm:tasks -->
 
 ## Groups

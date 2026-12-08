@@ -1,12 +1,12 @@
 ---
 id: write-the-release-runbook
 title: Write the install page and the release runbook
-status: todo
+status: doing
 priority: 2
 tags: [docs, release]
 deps: [publish-on-a-tag]
 created: 2026-12-08T07:35:51Z
-updated: 2026-12-08T07:52:00Z
+updated: 2026-12-08T16:04:47Z
 ---
 
 ## Context

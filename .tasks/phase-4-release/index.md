@@ -3,7 +3,7 @@ kind: phase
 status: active
 order: 4
 created: 2026-12-08T07:33:41Z
-updated: 2026-12-08T07:36:24Z
+updated: 2026-12-08T10:13:55Z
 ---
 
 # Phase 4 — release
@@ -16,8 +16,8 @@ instead of a repository checkout. The decisions are `docs/design.md` §13; this 
 
 ## Scope
 
-- `atm version` reports the version, the commit and the build date; a plain `go build` stays
-  honest about being a dev build
+- `atm version` reports the version, the commit and the build date; a build that is not a release
+  says so
 - `.goreleaser.yaml`: four tarballs, `checksums.txt`, and a snapshot build that runs locally
   before a tag exists
 - `.github/workflows/release.yml`: `make check`, then publish, on a `v*` tag
@@ -35,7 +35,7 @@ instead of a repository checkout. The decisions are `docs/design.md` §13; this 
 ## Exit criteria
 
 - [ ] a released `atm version` prints its version, commit and build date; an unadorned
-      `go build` prints the dev version and no commit
+      `go build` of an untagged tree prints the dev version and no commit
 - [ ] `make release-snapshot` produces the four tarballs and `checksums.txt` locally, and the
       binary inside a tarball reports the same identity
 - [ ] pushing a `v*` tag runs `make check` and then publishes to GitHub Releases
@@ -54,7 +54,7 @@ instead of a repository checkout. The decisions are `docs/design.md` §13; this 
 | decide-release-tooling | Decide release tooling | done |
 | publish-on-a-tag | Publish a release on a tag push | todo |
 | report-the-build-identity | Report the build identity from atm version | done |
-| reword-the-phase-4-exit-criterion-on-a-plain-go-build | Reword the phase 4 exit criterion on a plain go build | todo |
+| reword-the-phase-4-exit-criterion-on-a-plain-go-build | Reword the phase 4 exit criterion on a plain go build | doing |
 | ship-v0-1-0 | Ship v0.1.0 | todo |
 | write-the-release-runbook | Write the install page and the release runbook | todo |
 <!-- /atm:tasks -->

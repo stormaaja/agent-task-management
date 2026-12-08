@@ -1,12 +1,12 @@
 ---
 id: reword-the-phase-4-exit-criterion-on-a-plain-go-build
 title: Reword the phase 4 exit criterion on a plain go build
-status: todo
+status: doing
 priority: 2
 tags: [docs, release]
 deps: []
 created: 2026-12-08T08:50:49Z
-updated: 2026-12-08T08:50:49Z
+updated: 2026-12-08T08:51:29Z
 ---
 
 ## Context

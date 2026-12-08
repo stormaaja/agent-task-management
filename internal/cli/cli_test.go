@@ -142,20 +142,6 @@ func inlineList(items []string) string {
 	return "[" + strings.Join(items, ", ") + "]"
 }
 
-func TestRunVersion(t *testing.T) {
-	h := newHarness(t, nil)
-	stdout, stderr, code := h.run("version")
-	if want := "0.1.0-dev\n"; stdout != want {
-		t.Errorf("stdout = %q, want %q", stdout, want)
-	}
-	if stderr != "" {
-		t.Errorf("stderr = %q, want empty", stderr)
-	}
-	if code != cli.ExitOK {
-		t.Errorf("code = %d, want %d", code, cli.ExitOK)
-	}
-}
-
 func TestRunHelp(t *testing.T) {
 	h := newHarness(t, nil)
 

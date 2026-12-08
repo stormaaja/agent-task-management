@@ -244,12 +244,14 @@ checksum file, a package name and `atm version` all agree on.
 
 **A build says what it is.** `internal/version` carries the version, the commit and the build
 date. A release sets all three with `-ldflags -X`; the compiled defaults are `0.1.0-dev`, an empty
-commit and an empty date, so a plain `go build` says out loud that it is a dev build and a
-tarball prints the tag plus the commit it was cut from. `go install ...@v0.1.0` passes no flags,
+commit and an empty date, so a build that is not a release says out loud that it is a dev build
+and a tarball prints the tag plus the commit it was cut from. `go install ...@v0.1.0` passes no flags,
 so the version falls back to the module version `runtime/debug` reports for that build (`0.1.0`)
 while the commit and date lines stay absent — absent is honest, a guessed commit is not. The
 version is the only one of the three anything else reads: the MCP handshake reports it as
-`serverInfo.version`, so it is the resolved value, not the raw variable.
+`serverInfo.version`, so it is the resolved value, not the raw variable. A plain `go build` of a
+tree that is not exactly a clean tag reports `0.1.0-dev`; a build from a clean tag reports the
+tag, because the toolchain stamps the module version even without flags.
 
 **GoReleaser, not a shell loop.** Archives, checksums, a changelog from the git log and the
 upload are the four things a hand-rolled `GOOS`/`GOARCH` loop spends its lines on, and each one

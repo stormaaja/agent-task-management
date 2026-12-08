@@ -53,7 +53,8 @@ instead of a repository checkout. The decisions are `docs/design.md` §13; this 
 | decide-packaging | Decide packaging | done |
 | decide-release-tooling | Decide release tooling | done |
 | publish-on-a-tag | Publish a release on a tag push | todo |
-| report-the-build-identity | Report the build identity from atm version | todo |
+| report-the-build-identity | Report the build identity from atm version | doing |
+| reword-the-phase-4-exit-criterion-on-a-plain-go-build | Reword the phase 4 exit criterion on a plain go build | todo |
 | ship-v0-1-0 | Ship v0.1.0 | todo |
 | write-the-release-runbook | Write the install page and the release runbook | todo |
 <!-- /atm:tasks -->

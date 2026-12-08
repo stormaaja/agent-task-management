@@ -5,11 +5,23 @@ GO ?= go
 BIN := atm
 UNFORMATTED := $(shell gofmt -l .)
 
+# The build identity: a tag is the version, so a tree that is not exactly a clean tag reports the
+# dev version and cannot claim a release. The linker strips the v the tag carries.
+MODULE := $(shell $(GO) list -m)
+COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null)
+# A dirty tree prints <tag>-dirty, which is not a release: scripts/version.sh maps both it and a
+# missing tag to the dev default, and strips the v when HEAD is exactly a clean tag.
+VERSION := $(shell sh ./scripts/version.sh)
+DATE := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+LDFLAGS := -X $(MODULE)/internal/version.Version=$(VERSION) \
+           -X $(MODULE)/internal/version.Commit=$(COMMIT) \
+           -X $(MODULE)/internal/version.Date=$(DATE)
+
 .PHONY: help build install test test-race lint fmt check tasks-check install-hooks clean
 
 help:
-	@echo "make build          build ./atm"
-	@echo "make install        go install ./cmd/atm"
+	@echo "make build          build ./atm with the version, commit and build date"
+	@echo "make install        go install ./cmd/atm with the same identity"
 	@echo "make test           go test ./..."
 	@echo "make test-race      go test -race ./..."
 	@echo "make lint           gofmt -l . (must be empty) + go vet ./..."
@@ -19,10 +31,10 @@ help:
 	@echo "make install-hooks  point git at .githooks (core.hooksPath)"
 
 build:
-	$(GO) build -o $(BIN) ./cmd/atm
+	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/atm
 
 install:
-	$(GO) install ./cmd/atm
+	$(GO) install -ldflags "$(LDFLAGS)" ./cmd/atm
 
 test:
 	$(GO) test ./...

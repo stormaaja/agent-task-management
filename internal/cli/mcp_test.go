@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/stormaaja/agent-task-management/internal/cli"
+	"github.com/stormaaja/agent-task-management/internal/version"
 )
 
 // mcpRequest is one JSON-RPC line for the stdin the `mcp` command reads.
@@ -108,5 +109,26 @@ func TestMCPCommandInjectsTheClock(t *testing.T) {
 	}
 	if want := fixedNow.Format(time.RFC3339); task.Created != want {
 		t.Errorf("created = %q, want the injected clock %q", task.Created, want)
+	}
+}
+
+// TestMCPCommandReportsTheResolvedVersion pins the handshake against the resolver, not the raw
+// package variable: a `go install ...@v0.1.0` build passes no flags, and the module version is
+// what the client must see.
+func TestMCPCommandReportsTheResolvedVersion(t *testing.T) {
+	stubIdentity(t, version.Default, "", "", "v0.3.0")
+	h := readStore(t)
+	responses := mcpResponses(t, h, mcpRequest(t, 1, "initialize", map[string]any{}))
+
+	var init struct {
+		ServerInfo struct {
+			Version string `json:"version"`
+		} `json:"serverInfo"`
+	}
+	if err := json.Unmarshal(responses[0]["result"], &init); err != nil {
+		t.Fatalf("initialize result = %s: %v", responses[0]["result"], err)
+	}
+	if init.ServerInfo.Version != "0.3.0" {
+		t.Errorf("server version = %q, want the resolved 0.3.0", init.ServerInfo.Version)
 	}
 }

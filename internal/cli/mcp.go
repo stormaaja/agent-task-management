@@ -18,7 +18,7 @@ func (c *command) mcp(args []string) error {
 	}
 	server := &mcpserver.Server{
 		Dir:     dir,
-		Version: version.Version,
+		Version: version.Resolve().Version,
 		In:      c.env.Stdin,
 		Out:     c.out,
 		Log:     c.err,

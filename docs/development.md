@@ -34,8 +34,8 @@ nor MCP. A package that needs a shared JSON shape defines it where the shape liv
 
 | Command | What it does |
 | ------- | ------------ |
-| `make build` | build `./atm` |
-| `make install` | `go install ./cmd/atm` |
+| `make build` | build `./atm` with the version, commit and build date |
+| `make install` | `go install ./cmd/atm` with the same identity |
 | `make test` | `go test ./...` |
 | `make test-race` | `go test -race ./...` |
 | `make lint` | `gofmt -l .` (must print nothing) and `go vet ./...` |

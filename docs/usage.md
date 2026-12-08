@@ -228,7 +228,7 @@ atm [--dir PATH] [--json] <command> [flags] [args]
 | `index [GROUP]` | Refresh the managed blocks of `GROUP` and of every index above it, or of every index; reports each path and whether it was written |
 | `check` | Validate the store: layout, ids, dependencies, cycles, managed blocks, `done` tasks with unchecked acceptance boxes, and group status against tasks, review and exit criteria |
 | `mcp` | Serve MCP on stdin/stdout (section 8) |
-| `version` | Print the version |
+| `version` | Print the build identity: the version, then `commit:` and `built:` when the build knows them |
 | `help [COMMAND]` | Print usage |
 
 - `--dir` and `--json` work before or after the command.
@@ -342,6 +342,20 @@ closed phase-1-mvp (.tasks/phase-1-mvp/index.md)
 - `tasks_group_status` reopens a `done` group as `active` when scope returns; add the tasks and
   work the group again. Dropping a group that will not happen is the same call with `dropped`.
   The tool does not hide history, and none of this touches the review or the criteria.
+
+### 5.4 Build identity
+
+`atm version` prints the version on the first line, then `commit: <sha>` and
+`built: <RFC3339 UTC>` only when the build knows them:
+
+- a released tarball prints all three, for example `0.1.0`, `commit: 3f9a2c1` and
+  `built: 2026-12-08T10:00:00Z`
+- `go install github.com/stormaaja/agent-task-management/cmd/atm@v0.1.0` passes no build flags,
+  so it prints `0.1.0` and no commit or date line — absent is honest
+- a plain `go build` of a tree that is not exactly a clean tag prints `0.1.0-dev`: a build that
+  is not a release never claims one, and a tag carries a `v` that the reported version does not
+
+The MCP server reports the same resolved version as `serverInfo.version`.
 
 ## 6. Managed blocks
 

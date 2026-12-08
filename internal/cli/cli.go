@@ -135,7 +135,14 @@ func (c *command) dispatch(name string, args []string) error {
 		if len(args) > 0 {
 			return failf(ExitUsage, "version takes no arguments")
 		}
-		fmt.Fprintln(c.out, version.Version)
+		info := version.Resolve()
+		fmt.Fprintln(c.out, info.Version)
+		if info.Commit != "" {
+			fmt.Fprintf(c.out, "commit: %s\n", info.Commit)
+		}
+		if info.Date != "" {
+			fmt.Fprintf(c.out, "built: %s\n", info.Date)
+		}
 		return nil
 	case "help":
 		return c.help(args)
@@ -311,7 +318,7 @@ group close NAME                Close the group, if its review and criteria allo
 index [GROUP]                   Regenerate the managed blocks; one group and its parents, or all
 check                           Validate the store; exit 4 on findings
 mcp                             Serve MCP on stdin/stdout
-version                         Print the version
+version                         Print the build identity
 help [COMMAND]                  Print this text`
 
 // filterUsage documents the shared filter flags.

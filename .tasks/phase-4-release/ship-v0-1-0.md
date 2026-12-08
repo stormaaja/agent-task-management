@@ -1,12 +1,12 @@
 ---
 id: ship-v0-1-0
 title: Ship v0.1.0
-status: todo
+status: doing
 priority: 2
 tags: [release]
 deps: [write-the-release-runbook]
 created: 2026-12-08T07:36:00Z
-updated: 2026-12-08T07:41:42Z
+updated: 2026-12-08T17:48:49Z
 ---
 
 ## Context

@@ -1,0 +1,55 @@
+# GoReleaser builds the release artifacts. `make release-snapshot` runs the
+# same config without a tag, so a broken config fails locally before a tag
+# exists. The identity is injected through the same -X variables the Makefile
+# uses, which is why a tarball can name its version, commit and build date.
+version: 2
+
+project_name: atm
+
+builds:
+  - id: atm
+    main: ./cmd/atm
+    binary: atm
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X {{ .ModulePath }}/internal/version.Version={{ .Version }}
+      - -X {{ .ModulePath }}/internal/version.Commit={{ .ShortCommit }}
+      - -X {{ .ModulePath }}/internal/version.Date={{ .Date }}
+
+archives:
+  - id: tarballs
+    formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
+      order: 1
+    - title: Others
+      order: 999
+
+release:
+  # A tag with a pre-release suffix publishes as a pre-release; v0.1.0 has
+  # none, so the first release is a normal one.
+  prerelease: auto

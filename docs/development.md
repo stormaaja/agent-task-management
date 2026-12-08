@@ -43,6 +43,12 @@ nor MCP. A package that needs a shared JSON shape defines it where the shape liv
 | `make check` | lint + test-race + `atm check`; the commit gate |
 | `make tasks-check` | `atm check` against this repository's own `.tasks` |
 | `make install-hooks` | point git at `.githooks` |
+| `make release-check` | validate `.goreleaser.yaml` offline |
+| `make release-snapshot` | build the four tarballs and `checksums.txt` into `dist/` |
+
+The two release targets need GoReleaser v2.20 or newer and are not part of `make check`: most
+contributors never run them, and the gate stays free of build tooling. `make release-snapshot`
+runs the same config a tag runs, without a network and without pushing anything.
 
 `make check` is the only gate. It lints, runs the tests under the race detector and validates
 this repository's own `.tasks` with `atm check`, so a stale index blocks the commit. If it is

@@ -1,12 +1,12 @@
 ---
 id: add-a-goreleaser-config
 title: Add a GoReleaser config and a local snapshot build
-status: todo
+status: doing
 priority: 2
 tags: [build, release]
 deps: [report-the-build-identity]
 created: 2026-12-08T07:35:37Z
-updated: 2026-12-08T07:35:37Z
+updated: 2026-12-08T10:29:02Z
 ---
 
 ## Context

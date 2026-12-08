@@ -35,3 +35,6 @@ go.work.sum
 
 # Built binary
 /atm
+
+# Release artifacts (make release-snapshot)
+/dist/

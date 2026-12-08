@@ -2,6 +2,7 @@
 # The pre-commit hook (.githooks/pre-commit) runs it.
 
 GO ?= go
+GORELEASER ?= goreleaser
 BIN := atm
 UNFORMATTED := $(shell gofmt -l .)
 
@@ -17,7 +18,8 @@ LDFLAGS := -X $(MODULE)/internal/version.Version=$(VERSION) \
            -X $(MODULE)/internal/version.Commit=$(COMMIT) \
            -X $(MODULE)/internal/version.Date=$(DATE)
 
-.PHONY: help build install test test-race lint fmt check tasks-check install-hooks clean
+.PHONY: help build install test test-race lint fmt check tasks-check install-hooks clean \
+        release-check release-snapshot
 
 help:
 	@echo "make build          build ./atm with the version, commit and build date"
@@ -28,6 +30,8 @@ help:
 	@echo "make fmt            format the tree"
 	@echo "make check          lint + test-race + tasks-check -- the pre-commit gate"
 	@echo "make tasks-check    atm check: validate this repository's own .tasks"
+	@echo "make release-check  validate .goreleaser.yaml (needs GoReleaser v2.20)"
+	@echo "make release-snapshot  build the release artifacts into dist/ (needs GoReleaser v2.20)"
 	@echo "make install-hooks  point git at .githooks (core.hooksPath)"
 
 build:
@@ -58,5 +62,12 @@ install-hooks:
 	git config core.hooksPath .githooks
 	@echo "git hooks: .githooks (pre-commit runs make check)"
 
+release-check:
+	$(GORELEASER) check
+
+release-snapshot:
+	$(GORELEASER) release --snapshot --clean
+
 clean:
 	rm -f $(BIN)
+	rm -rf dist

@@ -49,7 +49,7 @@ instead of a repository checkout. The decisions are `docs/design.md` §13; this 
 <!-- atm:tasks -->
 | id | title | status |
 | --- | --- | --- |
-| add-a-goreleaser-config | Add a GoReleaser config and a local snapshot build | doing |
+| add-a-goreleaser-config | Add a GoReleaser config and a local snapshot build | done |
 | decide-packaging | Decide packaging | done |
 | decide-release-tooling | Decide release tooling | done |
 | publish-on-a-tag | Publish a release on a tag push | todo |

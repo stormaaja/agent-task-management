@@ -6,7 +6,7 @@ priority: 3
 tags: [design]
 deps: []
 created: 2026-12-07T13:26:31Z
-updated: 2026-12-08T07:36:20Z
+updated: 2026-12-08T07:52:21Z
 ---
 
 ## Context
@@ -38,3 +38,5 @@ rather than rejected. The reasoning is `docs/design.md` §13.
 
 The `docs/usage.md` §1 install lines move with the release, not with the decision: writing them
 now would document a download that 404s.
+
+Commit: 8ec9214.

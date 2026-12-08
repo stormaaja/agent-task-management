@@ -6,7 +6,7 @@ priority: 3
 tags: [design]
 deps: []
 created: 2026-12-07T13:26:21Z
-updated: 2026-12-08T07:41:55Z
+updated: 2026-12-08T07:52:21Z
 ---
 
 ## Context
@@ -38,3 +38,5 @@ release is immutable. The reasoning is `docs/design.md` §13.
 
 GoReleaser is a build-time tool, not a Go dependency: `go.mod` does not change and the gate
 (`make check`) does not need it.
+
+Commit: 8ec9214.

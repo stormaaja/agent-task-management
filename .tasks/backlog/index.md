@@ -1,9 +1,9 @@
 ---
 kind: area
 status: planned
-order: 4
+order: 5
 created: 2026-12-07T13:25:51Z
-updated: 2026-12-07T13:26:04Z
+updated: 2026-12-08T07:34:52Z
 ---
 
 # Backlog — deferred candidates
@@ -16,19 +16,21 @@ named trigger, or rejected, with the reason.
 
 ## Scope
 
-- release tooling (tags, version bumps, a release job)
-- packaging (what to ship and how it is installed)
 - a sync server
 - an HTTP MCP transport
+
+Packaging and release tooling started here and left with phase 4 when they were decided
+(`docs/design.md` §13): the work to build them lives in `phase-4-release`.
 
 ## Out of scope
 
 - building any of them inside this group: the tasks decide and spec, a phase builds
-- anything already settled in `docs/design.md` §12
+- anything already settled in `docs/design.md` §12 or §13
 
 ## Exit criteria
 
-- [ ] each candidate has a decision in `docs/design.md` with the reason, or is rejected there
+- [ ] each remaining candidate has a decision in `docs/design.md` with the reason, or is rejected
+      there
 - [ ] no candidate is left in the "named but undecided" state
 - [ ] `make check` is green and `atm check` reports no findings
 
@@ -38,8 +40,6 @@ named trigger, or rejected, with the reason.
 | id | title | status |
 | --- | --- | --- |
 | decide-an-http-mcp-transport | Decide an HTTP MCP transport | todo |
-| decide-packaging | Decide packaging | todo |
-| decide-release-tooling | Decide release tooling | todo |
 | decide-whether-a-sync-server-ever-exists | Decide whether a sync server ever exists | todo |
 <!-- /atm:tasks -->
 

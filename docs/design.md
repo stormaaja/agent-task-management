@@ -168,7 +168,7 @@ pre-commit hook or a CI job can rely on the exit code alone.
 - sync server, database, archive/restore
 - importing an existing `TASKS.md`
 - workflow enforcement beyond the status set
-- release tooling and packaging
+- release tooling and packaging (decided in §13)
 
 ## 11. Roadmap
 
@@ -224,3 +224,59 @@ the protocol's channel for data the client ignores, so the model would still lea
 `tasks_next` description points at it. The two read the same store method the CLI hints read, so
 the surfaces can differ only in wording — the CLI names `atm group review`, the tool names
 `tasks_group_review` — and never in which hints exist or in what order.
+
+## 13. Release and distribution
+
+v0 shipped from a clone: `go install ./cmd/atm`, no tag anywhere, `atm version` printing
+`0.1.0-dev` unless a build passed `-ldflags`. That is fine for the person who cloned it and wrong
+for everyone else — an agent installing the tool needs one line without a toolchain, and a bug
+report needs a build that can name its commit. So `atm` releases as versioned binaries on GitHub
+Releases, built by GoReleaser, triggered by a tag.
+
+**The tag is the version.** There is no `VERSION` file, no constant to bump, nothing that can
+drift from a tag. `v0.1.0` is the first release; the rules until `1.0.0` are: a `feat` earns a
+minor bump, a `fix` a patch, and while the major is `0` a breaking change earns a minor bump, said
+out loud with `!` or a `BREAKING CHANGE:` footer and a line in the changelog. `1.0.0` is not a
+promise made in advance; it is tagged when the CLI, the formats and the MCP tool set have stopped
+moving. A version is never stored in a file, so no file can be the second truth. The tag carries a
+`v` (`v0.1.0`); the string a binary reports does not (`0.1.0`), because that is the form a
+checksum file, a package name and `atm version` all agree on.
+
+**A build says what it is.** `internal/version` carries the version, the commit and the build
+date. A release sets all three with `-ldflags -X`; the compiled defaults are `0.1.0-dev`, an empty
+commit and an empty date, so a plain `go build` says out loud that it is a dev build and a
+tarball prints the tag plus the commit it was cut from. `go install ...@v0.1.0` passes no flags,
+so the version falls back to the module version `runtime/debug` reports for that build (`0.1.0`)
+while the commit and date lines stay absent — absent is honest, a guessed commit is not. The
+version is the only one of the three anything else reads: the MCP handshake reports it as
+`serverInfo.version`, so it is the resolved value, not the raw variable.
+
+**GoReleaser, not a shell loop.** Archives, checksums, a changelog from the git log and the
+upload are the four things a hand-rolled `GOOS`/`GOARCH` loop spends its lines on, and each one
+is a thing we would then own and test by hand. The config is versioned and reviewable, and
+`goreleaser release --snapshot` produces the same artifacts locally so a broken config fails
+before a tag exists. The dependency is build-time only: `go.mod` does not change, and the module
+path stays `github.com/stormaaja/agent-task-management` so `go install ...@v0.1.0` still works.
+
+**What ships:** `atm_<version>_<os>_<arch>.tar.gz` for linux and darwin on amd64 and arm64,
+each holding the binary, the README and the LICENSE, plus a `checksums.txt` over all of them.
+GitHub adds the source archives from the tag. That is the whole list.
+
+Windows is out: nothing in this repository runs there, `.tasks` resolution assumes a POSIX home
+and `git`, and shipping a target we never run would be a claim, not a build. It comes back when
+someone asks and has a machine to test on. A Homebrew tap and a container image are out for the
+same reason plus one more: each is a second publish target to keep green for a binary that
+`go install` and a tarball already deliver. Both are deferred, not rejected — the trigger for the
+tap is a `brew install` request, for the image a consumer that runs `atm` without a Go home.
+
+**One workflow, and it is the release.** `.github/workflows/release.yml` runs on a `v*` tag push:
+it runs `make check` and only then lets GoReleaser build and publish. This repository still has no
+CI on pushes — the pre-commit hook and the reviewer sub-agent gate the commit, and a tag is cut
+from a commit that already passed them. A release is the one moment a second machine must agree
+that the tree is green, so it is the one moment a workflow earns its keep; the gate job is not
+an invitation to move the rest of the gate to GitHub.
+
+**A published release is immutable.** A broken artifact is fixed by a new patch tag, never by
+moving or deleting the tag: the checksum in a bug report must keep meaning one build. The
+maintainer cuts tags by hand (`make check` on `main`, then `git tag -a v0.1.0 -m v0.1.0`), because
+a tag is a judgement about what changed, and no automated bumper makes it better.

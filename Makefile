@@ -1,5 +1,7 @@
-# Local quality gate. There is no CI server: `make check` before every commit.
-# The pre-commit hook (.githooks/pre-commit) runs it.
+# Local quality gate. There is no CI on pushes: `make check` before every commit,
+# and the pre-commit hook (.githooks/pre-commit) runs it. The one exception is a
+# release: .github/workflows/release.yml runs the same gate on a v* tag before
+# GoReleaser publishes.
 
 GO ?= go
 GORELEASER ?= goreleaser

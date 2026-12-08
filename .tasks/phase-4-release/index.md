@@ -52,7 +52,7 @@ instead of a repository checkout. The decisions are `docs/design.md` §13; this 
 | add-a-goreleaser-config | Add a GoReleaser config and a local snapshot build | done |
 | decide-packaging | Decide packaging | done |
 | decide-release-tooling | Decide release tooling | done |
-| publish-on-a-tag | Publish a release on a tag push | todo |
+| publish-on-a-tag | Publish a release on a tag push | doing |
 | report-the-build-identity | Report the build identity from atm version | done |
 | reword-the-phase-4-exit-criterion-on-a-plain-go-build | Reword the phase 4 exit criterion on a plain go build | done |
 | ship-v0-1-0 | Ship v0.1.0 | todo |

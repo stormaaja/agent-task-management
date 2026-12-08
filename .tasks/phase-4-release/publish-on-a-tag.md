@@ -1,12 +1,12 @@
 ---
 id: publish-on-a-tag
 title: Publish a release on a tag push
-status: todo
+status: doing
 priority: 2
 tags: [build, ci, release]
 deps: [add-a-goreleaser-config]
 created: 2026-12-08T07:35:51Z
-updated: 2026-12-08T07:35:51Z
+updated: 2026-12-08T14:00:57Z
 ---
 
 ## Context

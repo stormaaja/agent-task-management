@@ -14,8 +14,10 @@ make install-hooks   # git config core.hooksPath .githooks
 make check           # the same gate the pre-commit hook runs
 ```
 
-No CI server. The gate is local and has two halves: the mechanical `make check` and the
-reviewer sub-agent that reads the diff before the commit.
+No CI on pushes or pull requests. The gate is local and has two halves: the mechanical
+`make check` and the reviewer sub-agent that reads the diff before the commit. A release is the
+one exception: `.github/workflows/release.yml` runs `make check` on the tagged commit before
+GoReleaser publishes.
 
 ## 2. Layout and dependency direction
 
@@ -49,6 +51,10 @@ nor MCP. A package that needs a shared JSON shape defines it where the shape liv
 The two release targets need GoReleaser v2.20 or newer and are not part of `make check`: most
 contributors never run them, and the gate stays free of build tooling. `make release-snapshot`
 runs the same config a tag runs, without a network and without pushing anything.
+`.github/workflows/release.yml` is the one workflow and sits beside them: a gate job runs
+`make check`, then GoReleaser publishes; `workflow_dispatch` runs the same build with
+`--skip=publish` (a snapshot when the ref is not exactly a tag), so the workflow can be exercised
+before the first tag exists.
 
 `make check` is the only gate. It lints, runs the tests under the race detector and validates
 this repository's own `.tasks` with `atm check`, so a stale index blocks the commit. If it is

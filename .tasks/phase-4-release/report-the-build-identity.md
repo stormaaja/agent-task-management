@@ -1,12 +1,12 @@
 ---
 id: report-the-build-identity
 title: Report the build identity from atm version
-status: doing
+status: done
 priority: 2
 tags: [build, cli]
 deps: []
 created: 2026-12-08T07:35:37Z
-updated: 2026-12-08T08:50:43Z
+updated: 2026-12-08T08:51:13Z
 ---
 
 ## Context
@@ -50,12 +50,15 @@ path passes no flags, yet the module version is sitting in the build info.
   and fall back to `0.1.0-dev`. `internal/version` pins both shapes and rejects them.
 - A clean tag makes a plain `go build` report the tag through the build info even with no flags;
   `docs/design.md` §13 and `docs/usage.md` §5.4 now say that instead of promising `0.1.0-dev`.
+  The group's exit criterion 1 still promises the old wording: raised as
+  `reword-the-phase-4-exit-criterion-on-a-plain-go-build`.
 - `scripts/version.sh` resolves the local version so the Makefile carries no shell; its test
   builds tagged, untagged and dirty temporary repositories with the global/system git config and
-  HOME redirected into the temp dir.
+  HOME redirected into the temp dir, for the script as well as for git.
 - Evidence, on this untagged tree: `make build && ./atm version` printed `0.1.0-dev`,
   `commit: fb77c79`, `built: 2026-12-08T08:37:21Z`; with a temporary tag on a dirty tree it
   stayed `0.1.0-dev`, so a tag claims nothing uncommitted.
 - `docs/usage.md` gained §5.4 instead of a renumber, so the `#51-search` and `#53-group-exit`
   links in closed tasks still resolve.
 - `make check` green (`go vet`, `go test -race`, `atm check` silent) before the commit.
+- Committed in 55d3b3f.

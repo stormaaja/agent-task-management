@@ -6,7 +6,7 @@ priority: 2
 tags: [release]
 deps: [write-the-release-runbook]
 created: 2026-12-08T07:36:00Z
-updated: 2026-12-08T17:48:49Z
+updated: 2026-12-11T07:16:04Z
 ---
 
 ## Context
@@ -33,3 +33,21 @@ Only this task can prove the phase, and only with the real artifacts.
 - [ ] `make check` is green and `atm check` reports no findings.
 
 ## Notes
+
+- The first tag push produced no run at all: `main` had never been pushed, so GitHub had no
+  workflow on the default branch and never registered `release.yml`. Pushing `main` registered it
+  (`active`); the tag was then re-pushed (same annotated object, same commit `dfea2e5`) to create
+  a push event. Nothing was published by the failed attempt.
+- That run then failed in the gate job at `actions/checkout@v4` (run 48623036668): this repository
+  uses the SHA-256 object format, and a `fetch-depth > 0` checkout of a tag fetches the commit by
+  SHA, which GitHub refuses for SHA-256 repositories (`fatal: couldn't find remote ref <sha>`).
+  Fixed in `6c57e58` with `fetch-depth: 0` on the gate checkout, the same mode the release job
+  already used.
+- A tag push runs the workflow as it exists in the tagged commit, and the workflow at `dfea2e5`
+  cannot check out on this repository. The tag therefore has to move to the fix commit; no release
+  or asset exists at `dfea2e5`, so the immutability rule (which protects published builds) is not
+  in play.
+- The local pre-tag checks all passed before either attempt: `make check`, `make release-check`,
+  a release-mode dry run (`--skip=publish,announce`) with the four `atm_0.1.0_*` tarballs,
+  `checksums.txt` and a grouped `CHANGELOG.md`, a checksum pass on the good tarball and a failure
+  on a tampered one, and the unpacked binary printing `0.1.0` / `commit: dfea2e5`.

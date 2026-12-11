@@ -20,9 +20,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      # fetch-depth: 0, not the default 1: this repository uses the SHA-256
-      # object format, and a fetch-depth > 0 checkout of a tag fetches the
-      # commit by SHA, which GitHub refuses for SHA-256 repositories.
+      # actions/checkout runs `git init`, which makes a SHA-1 repository; this
+      # repository is SHA-256, and a SHA-1 client cannot fetch from a SHA-256
+      # server ("mismatched algorithms"). The global default makes the
+      # checkout SHA-256 too, and full history keeps the fetch ref-based:
+      # GitHub does not serve fetch-by-SHA for SHA-256 repositories.
+      - name: Use the repository's SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -36,6 +40,10 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     steps:
+      # Same reason as the check job: checkout's `git init` must make a
+      # SHA-256 repository, and the jobs do not share a runner or $HOME.
+      - name: Use the repository's SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

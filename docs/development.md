@@ -197,7 +197,10 @@ $ git push origin v0.1.0
 ```
 
 The push starts the workflow: the gate job runs `make check` again on the tagged commit, then the
-release job builds with `fetch-depth: 0` so the changelog can see the tags, and publishes. A
+release job builds with `fetch-depth: 0` so the changelog can see the tags, and publishes. Both
+jobs set `init.defaultObjectFormat=sha256` before checkout: this repository uses the SHA-256
+object format, and `actions/checkout` would otherwise initialise a SHA-1 workspace that cannot
+fetch from it. A
 `workflow_dispatch` run never publishes — it runs the same build with `--skip=publish`, and a
 snapshot when the ref is not a tag — so the workflow can be exercised before the first release.
 

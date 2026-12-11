@@ -1,9 +1,9 @@
 ---
 kind: phase
-status: active
+status: done
 order: 4
 created: 2026-12-08T07:33:41Z
-updated: 2026-12-08T10:13:55Z
+updated: 2026-12-11T08:14:12Z
 ---
 
 # Phase 4 — release
@@ -34,15 +34,15 @@ instead of a repository checkout. The decisions are `docs/design.md` §13; this 
 
 ## Exit criteria
 
-- [ ] a released `atm version` prints its version, commit and build date; an unadorned
+- [x] a released `atm version` prints its version, commit and build date; an unadorned
       `go build` of an untagged tree prints the dev version and no commit
-- [ ] `make release-snapshot` produces the four tarballs and `checksums.txt` locally, and the
+- [x] `make release-snapshot` produces the four tarballs and `checksums.txt` locally, and the
       binary inside a tarball reports the same identity
-- [ ] pushing a `v*` tag runs `make check` and then publishes to GitHub Releases
-- [ ] `v0.1.0` is published with four tarballs, `checksums.txt` and the source archives, and the
+- [x] pushing a `v*` tag runs `make check` and then publishes to GitHub Releases
+- [x] `v0.1.0` is published with four tarballs, `checksums.txt` and the source archives, and the
       install lines in `README` and `docs/usage.md` §1 are the ones that worked
-- [ ] `docs/design.md` §13 and `docs/development.md` describe what actually shipped
-- [ ] `make check` is green and `atm check` reports no findings
+- [x] `docs/design.md` §13 and `docs/development.md` describe what actually shipped
+- [x] `make check` is green and `atm check` reports no findings
 
 ## Tasks
 
@@ -52,7 +52,7 @@ instead of a repository checkout. The decisions are `docs/design.md` §13; this 
 | add-a-goreleaser-config | Add a GoReleaser config and a local snapshot build | done |
 | decide-packaging | Decide packaging | done |
 | decide-release-tooling | Decide release tooling | done |
-| phase-4-release-exit-review | Exit review — phase-4-release | review |
+| phase-4-release-exit-review | Exit review — phase-4-release | done |
 | publish-on-a-tag | Publish a release on a tag push | done |
 | report-the-build-identity | Report the build identity from atm version | done |
 | reword-the-phase-4-exit-criterion-on-a-plain-go-build | Reword the phase 4 exit criterion on a plain go build | done |

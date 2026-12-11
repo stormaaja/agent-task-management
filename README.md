@@ -54,9 +54,9 @@ Phases 1 (MVP), 2 and 3 are done: the store, the CLI (`init`, `new`, `show`, `li
 `update`, `move`, `rm`, `next`, `group`, `index`, `check`, `mcp`, `version`), the MCP server and
 the backlogs under [`.tasks/`](.tasks/index.md) work today, `review` is a task status of its own,
 and the next-step hints have their own channel. Phase 4 turns that into a release: `atm version`
-names the version, commit and build date, and `v0.1.0` is the first tag — it publishes four
+names the version, commit and build date, and `v0.1.0` is out — it published four
 tarballs plus `checksums.txt` to
 [GitHub Releases](https://github.com/stormaaja/agent-task-management/releases), and the install
-lines above are what it publishes. The build is `.goreleaser.yaml`, the publish is
+lines above are what it published. The build is `.goreleaser.yaml`, the publish is
 `.github/workflows/release.yml`, and the publish runs only on a tag. The gate stays local —
 `make check` plus a reviewer reading the diff.

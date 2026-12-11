@@ -20,7 +20,7 @@ writes those files by hand; the tools exist so that it does not have to.
 | work tasks and groups through the `tasks_*` tools | `docs/usage.md` |
 | write, test, review or ship code in this repo | `docs/development.md` |
 | ask why the formats and folders look like this | `docs/design.md` |
-| see what the active phase delivers | `.tasks/phase-4-release/index.md` |
+| see what the phases delivered and what is open | `.tasks/index.md` |
 
 The guides do not restate each other. `docs/development.md` holds the setup, the task cycle,
 the commands and the definition of done; `docs/usage.md` holds the file formats, the CLI

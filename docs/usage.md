@@ -4,9 +4,9 @@
 the same source of truth. This page is the reference for using it: the folder layout, the file
 formats, the CLI and the MCP tools.
 
-Status: heading for v0.1.0, the first release: the install lines in §1 are what that tag
-publishes, built by `.goreleaser.yaml` and published by `.github/workflows/release.yml` on the
-tag. Everything else on this page exists on `main` and is tested, and the release cycle is
+Status: v0.1.0, the first release: the install lines in §1 are what that tag published, built
+by `.goreleaser.yaml` and published by `.github/workflows/release.yml` on the tag. Everything
+else on this page exists on `main` and is tested, and the release cycle is
 `docs/development.md` §10.
 
 ## 1. Getting started
